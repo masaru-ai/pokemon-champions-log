@@ -765,7 +765,7 @@ function buildPrompt(){
     return `■${p.name}（${u.length?`${uw}勝${u.length-uw}敗`:"未使用"}）: ${mons}`;
   }).join("\n")||"（パーティ未登録）";
 
-  return `あなたはポケモンチャンピオンズ(ダブルバトル/レギュレーション Reg M-C)の対戦コーチです。
+  return `あなたはポケモンチャンピオンズ(ダブルバトル/レギュレーション Reg M-D)の対戦コーチです。
 以下のプレイヤーのデータをもとに、日本語で「傾向と対策」を簡潔かつ実戦的に提案してください。
 
 # 総合成績
@@ -810,7 +810,7 @@ let _proposedTeam=null;
 function renderAIBuild(body){
   const s=state.settings;
   body.appendChild(el("div",{class:"callout",html:
-    `<b>高性能AIに構築を提案してもらう</b>：現環境の使用率と使用可能ポケモン(Reg M-C)をもとに、Claude がダブルの6体構築(持ち物/特性/テラス/性格/技/努力値)を提案します。そのまま<b>パーティに保存</b>できます。`}));
+    `<b>高性能AIに構築を提案してもらう</b>：現環境の使用率と使用可能ポケモン(Reg M-D)をもとに、Claude がダブルの6体構築(持ち物/特性/テラス/性格/技/努力値)を提案します。そのまま<b>パーティに保存</b>できます。`}));
 
   const keyIn=el("input",{type:"password",placeholder:"sk-ant-...",value:s.apiKey||""});
   const modelSel=el("select");
@@ -843,7 +843,7 @@ function buildTeamPrompt(concept){
   const ms=state.matches;
   const oppStat={}; ms.forEach(m=>(m.opp||[]).forEach(n=>{ if(n){ (oppStat[n]=oppStat[n]||{w:0,l:0})[m.result==="win"?"w":"l"]++; } }));
   const lostTo=Object.entries(oppStat).filter(([,s])=>s.l>0).sort((a,b)=>b[1].l-a[1].l).slice(0,6).map(([n])=>n).join("、");
-  return `あなたはポケモンチャンピオンズ(ダブルバトル / レギュレーション Reg M-C / レベル50 / 努力値はSP制: 1能力最大32・6体合計ではなく各ポケ合計66まで)のトップ構築者です。
+  return `あなたはポケモンチャンピオンズ(ダブルバトル / レギュレーション Reg M-D / レベル50 / 努力値はSP制: 1能力最大32・6体合計ではなく各ポケ合計66まで)のトップ構築者です。
 強力で一貫性のある6体の構築を1つ提案してください。
 
 # 使用可能ポケモン（この中の日本語名のみ使用。リスト外は禁止）

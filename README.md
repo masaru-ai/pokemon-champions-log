@@ -24,7 +24,7 @@ python3 -m http.server 8099
 
 | ファイル | 中身 | 更新 |
 |---|---|---|
-| `data/champdata.js` | Reg M-C 使用可能ポケモン（名前/種族値/タイプ/特性/覚える技） | レギュレーション変更時に手動 |
+| `data/champdata.js` | Reg M-D 使用可能ポケモン（名前/種族値/タイプ/特性/覚える技） | レギュレーション変更時に手動 |
 | `data/movedata.js` | 技データ（日本語名/威力/タイプ/分類） | 同上 |
 | `data/usage.js` | GameWith 使用率ランキング（技/持ち物/特性/性格/努力値%） | **自動**（下記 launchd） |
 
