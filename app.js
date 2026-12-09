@@ -361,13 +361,12 @@ function partyEditor(existing){
     const evInputs=EV_KEYS.map((L,idx)=>{
       const cell=el("div",{class:"ev-cell"});
       const lab=el("label",{});
-      const rng=el("input",{type:"range",min:"0",max:"32",value:String(ev[idx]||0)});
-      const val=el("span",{class:"ev-val"},String(ev[idx]||0));
-      rng.addEventListener("input",()=>{ val.textContent=rng.value; recalcEv(); });
-      cell.append(lab,rng,val); cell._lab=lab; cell._val=val; cell._idx=idx; evGrid.appendChild(cell); return rng;
+      const inp=el("input",{type:"number",inputmode:"numeric",min:"0",max:"32",value:String(ev[idx]||0)});
+      inp.addEventListener("input",()=>{ let v=parseInt(inp.value,10); if(v>32){ inp.value=32; } if(v<0){ inp.value=0; } recalcEv(); });
+      cell.append(lab,inp); cell._lab=lab; cell._idx=idx; evGrid.appendChild(cell); return inp;
     });
     function recalcEv(){ const sum=evInputs.reduce((p,x)=>p+(parseInt(x.value,10)||0),0); evTotal.textContent=`合計 ${sum} / 66 SP`; evTotal.classList.toggle("over",sum>66); }
-    function setEV(arr){ evInputs.forEach((rng,k)=>{ rng.value=arr[k]||0; }); [...evGrid.children].forEach(c=>{ c._val.textContent=evInputs[c._idx].value; }); recalcEv(); }
+    function setEV(arr){ evInputs.forEach((inp,k)=>{ inp.value=arr[k]||0; }); recalcEv(); }
     function applyNatArrows(){ const {up,dn}=natUpDnIdx(natSel.value);
       [...evGrid.children].forEach(cell=>{ const k=cell._idx, isUp=up&&k===up, isDn=dn&&k===dn;
         cell.classList.toggle("up",!!isUp); cell.classList.toggle("dn",!!isDn);
