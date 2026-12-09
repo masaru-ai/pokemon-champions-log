@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>千理ログ - ポケモンチャンピオンズ対戦記録</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f1420">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="対戦ログ">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="appbar">
+  <div class="appbar-inner">
+    <h1>対戦ログ <span class="reg" id="regLabel">Reg M-C</span></h1>
+    <button class="icon-btn" id="btnSettings" title="設定">⚙</button>
+  </div>
+</header>
+
+<main id="main">
+  <!-- 対戦記録 -->
+  <section class="tab" id="tab-matches">
+    <div class="section-head">
+      <h2>対戦記録</h2>
+      <button class="primary" id="btnNewMatch">＋ 記録する</button>
+    </div>
+    <div class="quickstat" id="quickStat"></div>
+    <div id="matchList" class="list"></div>
+  </section>
+
+  <!-- パーティ -->
+  <section class="tab hidden" id="tab-parties">
+    <div class="section-head">
+      <h2>パーティ</h2>
+      <button class="primary" id="btnNewParty">＋ 新規パーティ</button>
+    </div>
+    <div id="partyList" class="list"></div>
+  </section>
+
+  <!-- 統計 -->
+  <section class="tab hidden" id="tab-stats">
+    <div class="section-head"><h2>統計</h2></div>
+    <div id="statsBody"></div>
+  </section>
+
+  <!-- 傾向と対策 -->
+  <section class="tab hidden" id="tab-meta">
+    <div class="section-head"><h2>傾向と対策</h2></div>
+    <div id="metaBody"></div>
+  </section>
+
+  <!-- ダメージ計算 -->
+  <section class="tab hidden" id="tab-calc">
+    <div class="section-head"><h2>ダメージ計算</h2></div>
+    <div id="calcBody"></div>
+  </section>
+
+  <!-- 図鑑・検索 -->
+  <section class="tab hidden" id="tab-dex">
+    <div class="section-head"><h2>図鑑・検索</h2></div>
+    <div id="dexBody"></div>
+  </section>
+</main>
+
+<nav class="tabbar" id="tabbar">
+  <button class="tabbtn active" data-tab="matches"><span class="ti">📋</span>記録</button>
+  <button class="tabbtn" data-tab="parties"><span class="ti">🧩</span>パーティ</button>
+  <button class="tabbtn" data-tab="stats"><span class="ti">📊</span>統計</button>
+  <button class="tabbtn" data-tab="meta"><span class="ti">🎯</span>対策</button>
+  <button class="tabbtn" data-tab="calc"><span class="ti">🧮</span>計算</button>
+  <button class="tabbtn" data-tab="dex"><span class="ti">📘</span>図鑑</button>
+</nav>
+
+<!-- モーダル汎用 -->
+<div class="modal-backdrop hidden" id="modal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="modalTitle"></h3>
+      <button class="icon-btn" id="modalClose">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<!-- データは既存プロジェクト(pokemon-champions)への symlink。launchd 週次更新で自動同期 -->
+<script src="data/champdata.js"></script>
+<script src="data/movedata.js"></script>
+<script src="data/usage.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
