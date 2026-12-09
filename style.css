@@ -270,6 +270,33 @@ main{max-width:880px;margin:0 auto;padding:14px 14px 24px}
 .picker-sort select{flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:7px 9px;font-size:13px}
 .pk-card .pk-bst{font-size:10px;color:var(--accent2);font-weight:700}
 
+/* 技 選択ボタン */
+.moves-grid .move-select{display:flex;align-items:center;gap:6px;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;color:var(--txt);min-height:44px;text-align:left}
+.move-select .ph{color:var(--sub);font-weight:600;font-size:13px}
+.move-select.filled{border-width:1.5px}
+.move-select .mv-n{font-weight:700;font-size:13px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.move-select .mv-p{font-size:11px;color:var(--sub);flex:none}
+
+/* 技ピッカー */
+.move-list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:5px;-webkit-overflow-scrolling:touch}
+.move-row{display:flex;align-items:center;gap:8px;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 10px;color:var(--txt);text-align:left}
+.move-row.sel{border-color:var(--accent);box-shadow:0 0 0 2px rgba(255,203,5,.3) inset}
+.move-row.clear{color:var(--sub);justify-content:center;font-weight:600}
+.move-row .mr-t{font-size:10px;font-weight:700;color:#fff;border-radius:4px;padding:1px 7px;flex:none;text-shadow:0 1px 1px rgba(0,0,0,.35)}
+.move-row .mr-n{flex:1;min-width:0;font-weight:700;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.move-row .mr-p{font-size:11px;color:var(--sub);flex:none}
+.move-row .mr-u{font-size:12px;font-weight:800;color:var(--accent2);flex:none;min-width:42px;text-align:right}
+
+/* 努力値 スライダー + プリセット */
+.ev-presets{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.ev-presets .ev-chip{align-self:flex-start;background:var(--panel2);border:1px solid var(--accent2);color:var(--txt);border-radius:999px;padding:6px 12px;font-size:12px;font-family:ui-monospace,Menlo,monospace;max-width:100%;text-align:left}
+.ev-presets .ev-chip:active{transform:translateY(1px)}
+.ev-grid .ev-cell{flex-direction:column;align-items:stretch;gap:4px}
+.ev-cell input[type=range]{width:100%;accent-color:var(--accent);margin:0}
+.ev-cell.up input[type=range]{accent-color:var(--win)} .ev-cell.dn input[type=range]{accent-color:var(--lose)}
+.ev-cell .ev-val{text-align:center;font-size:13px;font-weight:700;font-family:ui-monospace,Menlo,monospace}
+.ev-cell.up .ev-val{color:var(--win)} .ev-cell.dn .ev-val{color:var(--lose)}
+
 /* Tab bar */
 .tabbar{position:fixed;bottom:0;left:0;right:0;z-index:30;display:flex;background:#0d121d;border-top:1px solid var(--line);
   padding-bottom:var(--safe-b)}

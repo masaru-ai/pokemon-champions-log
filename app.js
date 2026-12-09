@@ -119,6 +119,11 @@ const SKIN={"フェアリースキン":"フェアリー","エレキスキン":"�
 const moveByJp={}; Object.keys(MOVES).forEach(slug=>{ const m=MOVES[slug]; if(!moveByJp[m[0]]) moveByJp[m[0]]=m; });
 function moveTypeJp(jp){ return moveByJp[jp]?moveByJp[jp][2]:null; }
 function moveCatJp(jp){ return moveByJp[jp]?moveByJp[jp][3]:null; }
+// champ名 → 使用率エントリ（逆引き）。技/努力値プリセットに使う
+const usageByChamp={};
+USAGE_LIST.forEach(u=>{ const r=resolveChampName(u.name); if(r && !usageByChamp[r]) usageByChamp[r]=u; });
+function moveUsagePct(name){ const u=usageByChamp[name]; const m={}; if(u&&u.moves) u.moves.forEach(a=>{ m[a[0]]=a[1]; }); return m; }
+function moveCatBadge(mv){ const info=moveByJp[mv]; if(!info) return `<span class="mcat" style="background:#888">?</span>`; const c=info[3]; return `<span class="mcat" style="background:${TYPE_COLOR[info[2]]||'#888'}">${c==="変化"?"変":c==="物理"?"物":"特"}</span>`; }
 
 /* ============ localStorage ============ */
 const KEY = "pcl_v1";
@@ -335,43 +340,57 @@ function partyEditor(existing){
     const natSel=el("select"); natSel.appendChild(el("option",{value:""},"性格 未設定"));
     NATURES.forEach(n=> natSel.appendChild(el("option",{value:n[0]}, natLabel(n[0]))));
     natSel.value=s.nature||"";
-    const moveInputs=[0,1,2,3].map(j=> el("input",{type:"text",list:`dl-mv-${i}`,placeholder:`技${j+1}`,value:(s.moves&&s.moves[j])||""}) );
-    const mvDatalist=el("datalist",{id:`dl-mv-${i}`});
+    // 技（選択式ピッカー：採用率の高い順・タイプ色/分類/威力/採用率を表示）
+    let curMoves=(s.moves&&s.moves.length)?s.moves.slice(0,4):[]; while(curMoves.length<4) curMoves.push("");
+    const moveBtns=[0,1,2,3].map(j=>{
+      const b=el("button",{type:"button",class:"move-select"});
+      b.addEventListener("click",()=>{ if(!curName){ alert("先にポケモンを選択してください。"); return; } openMovePicker(curName, curMoves[j], mv=>{ curMoves[j]=mv; renderMvBtn(b,j); }); });
+      return b;
+    });
+    function renderMvBtn(b,j){ const mv=curMoves[j];
+      if(mv){ const info=moveByJp[mv], t=info?info[2]:null;
+        b.innerHTML=`${moveCatBadge(mv)}<span class="mv-n">${esc(mv)}</span>${info&&info[1]?`<span class="mv-p">威${info[1]}</span>`:""}`;
+        b.style.borderColor=t?TYPE_COLOR[t]:""; b.classList.add("filled");
+      } else { b.innerHTML=`<span class="ph">＋ 技${j+1}</span>`; b.style.borderColor=""; b.classList.remove("filled"); } }
 
-    // 努力値 SP(32) グリッド
+    // 努力値（スライダー + 使用率プリセット）
     const ev=(s.evs&&s.evs.length===6)?s.evs.slice():[0,0,0,0,0,0];
+    const presetWrap=el("div",{class:"ev-presets"});
     const evGrid=el("div",{class:"ev-grid"});
     const evTotal=el("span",{class:"ev-total"});
     const evInputs=EV_KEYS.map((L,idx)=>{
       const cell=el("div",{class:"ev-cell"});
-      const lab=el("label",{},L);
-      const inp=el("input",{type:"number",min:"0",max:"32",value:String(ev[idx]||0)});
-      inp.addEventListener("input",()=>{ let v=parseInt(inp.value,10)||0; if(v<0)v=0; if(v>32)v=32; inp.value=v; recalcEv(); });
-      cell.append(lab,inp); cell._lab=lab; cell._idx=idx; evGrid.appendChild(cell); return inp;
+      const lab=el("label",{});
+      const rng=el("input",{type:"range",min:"0",max:"32",value:String(ev[idx]||0)});
+      const val=el("span",{class:"ev-val"},String(ev[idx]||0));
+      rng.addEventListener("input",()=>{ val.textContent=rng.value; recalcEv(); });
+      cell.append(lab,rng,val); cell._lab=lab; cell._val=val; cell._idx=idx; evGrid.appendChild(cell); return rng;
     });
     function recalcEv(){ const sum=evInputs.reduce((p,x)=>p+(parseInt(x.value,10)||0),0); evTotal.textContent=`合計 ${sum} / 66 SP`; evTotal.classList.toggle("over",sum>66); }
-    function applyNatArrows(){
-      const {up,dn}=natUpDnIdx(natSel.value); // 1..5 -> A..S。EV_KEYS index: H=0,A=1,...S=5
-      [...evGrid.children].forEach(cell=>{
-        const k=cell._idx; const isUp=up&&k===up, isDn=dn&&k===dn;
+    function setEV(arr){ evInputs.forEach((rng,k)=>{ rng.value=arr[k]||0; }); [...evGrid.children].forEach(c=>{ c._val.textContent=evInputs[c._idx].value; }); recalcEv(); }
+    function applyNatArrows(){ const {up,dn}=natUpDnIdx(natSel.value);
+      [...evGrid.children].forEach(cell=>{ const k=cell._idx, isUp=up&&k===up, isDn=dn&&k===dn;
         cell.classList.toggle("up",!!isUp); cell.classList.toggle("dn",!!isDn);
-        cell._lab.innerHTML=EV_KEYS[k]+(isUp?'<span class="ar">▲</span>':isDn?'<span class="ar">▼</span>':"");
-      });
-    }
+        cell._lab.innerHTML=EV_KEYS[k]+(isUp?'<span class="ar">▲</span>':isDn?'<span class="ar">▼</span>':""); }); }
     natSel.addEventListener("change",applyNatArrows);
+    function renderPresets(){ presetWrap.innerHTML="";
+      const u=usageByChamp[curName], evs=(u&&u.evs)?u.evs.slice(0,4):[];
+      if(!evs.length){ presetWrap.appendChild(el("span",{class:"hint"},"使用率の努力値プリセットなし（スライダーで調整）")); return; }
+      presetWrap.appendChild(el("span",{class:"hint"},"使用率で多い振り方（タップで適用）"));
+      evs.forEach(a=>{ const chip=el("button",{type:"button",class:"ev-chip"},`${evSpreadLabel(a[0])}  ${a[1]}%`); chip.addEventListener("click",()=>setEV(a[0])); presetWrap.appendChild(chip); });
+    }
 
     function refillByName(){
       const nm=curName;
       typeSpan.innerHTML=typePillsHTML(typesOf(nm));
       pokeThumb.innerHTML=pokeImgHTML(nm,"width:30px;height:30px");
       const abs=abilitiesOf(nm);
-      abilitySel.innerHTML="";
-      abilitySel.appendChild(el("option",{value:""},"特性"));
+      abilitySel.innerHTML=""; abilitySel.appendChild(el("option",{value:""},"特性"));
       abs.forEach(a=>abilitySel.appendChild(el("option",{value:a},a)));
       if(s.ability && !abs.includes(s.ability)) abilitySel.appendChild(el("option",{value:s.ability},s.ability));
       abilitySel.value=s.ability||"";
-      mvDatalist.innerHTML="";
-      movesOf(nm).forEach(mv=> mvDatalist.appendChild(el("option",{value:mv})));
+      renderPresets();
+      moveBtns.forEach((b,j)=>renderMvBtn(b,j));
     }
     renderPokeBtn(); refillByName(); recalcEv(); applyNatArrows();
 
@@ -380,12 +399,11 @@ function partyEditor(existing){
       field("持ち物", itemWrap),
       fieldRow([["テラスタイプ",teraSel],["特性",abilitySel]]),
       field("性格", natSel),
-      field("努力値（32振り / 各32・合計66まで）", el("div",{},[evGrid,evTotal])),
-      field("技", el("div",{class:"moves-grid"}, moveInputs)),
-      mvDatalist
+      field("努力値（32振り / 合計66まで）", el("div",{},[presetWrap,evGrid,evTotal])),
+      field("技（採用率の高い順・タップで選択）", el("div",{class:"moves-grid"}, moveBtns))
     );
     slot._collect = ()=>({ name:curName.trim(), item:itemIn.value.trim(), tera:teraSel.value,
-      nature:natSel.value, ability:abilitySel.value, moves:moveInputs.map(x=>x.value.trim()),
+      nature:natSel.value, ability:abilitySel.value, moves:curMoves.filter(Boolean),
       evs:evInputs.map(x=>parseInt(x.value,10)||0) });
     box.appendChild(slot);
   });
@@ -464,6 +482,33 @@ function openPokePicker(current, onSelect){
   ov.appendChild(panel);
   document.body.appendChild(ov);
   apply();
+}
+
+/* ポケモンごとの技を採用率順に選ぶピッカー（タイプ色・分類・威力・採用率を表示） */
+function openMovePicker(pokeName, current, onSelect){
+  const old=$("#movePicker"); if(old) old.remove();
+  const ov=el("div",{class:"picker-backdrop",id:"movePicker"});
+  const panel=el("div",{class:"picker"});
+  const closeB=el("button",{class:"icon-btn",onclick:()=>ov.remove()},"✕");
+  const head=el("div",{class:"picker-head"},[ el("h3",{},`技を選ぶ`), closeB ]);
+  const search=el("input",{class:"picker-search",type:"search",placeholder:"技名で検索"});
+  const list=el("div",{class:"move-list"});
+  const learn=movesOf(pokeName), pct=moveUsagePct(pokeName);
+  const sorted=learn.slice().sort((a,b)=>{ const pa=pct[a]||0,pb=pct[b]||0; if(pb!==pa)return pb-pa; const ia=moveByJp[a],ib=moveByJp[b]; return ((ib&&ib[1])||0)-((ia&&ia[1])||0); });
+  const cards=[];
+  const clear=el("button",{type:"button",class:"move-row clear",onclick:()=>{ onSelect(""); ov.remove(); }},"― 技を外す");
+  list.appendChild(clear);
+  sorted.forEach(mv=>{
+    const info=moveByJp[mv], t=info?info[2]:null, p=pct[mv];
+    const r=el("button",{type:"button",class:"move-row"+(mv===current?" sel":"")});
+    r.innerHTML=`${moveCatBadge(mv)}<span class="mr-t" style="background:${t?TYPE_COLOR[t]:'#777'}">${esc(t||"?")}</span><span class="mr-n">${esc(mv)}</span>${info&&info[1]?`<span class="mr-p">威${info[1]}</span>`:""}${p?`<span class="mr-u">${p}%</span>`:""}`;
+    r.addEventListener("click",()=>{ onSelect(mv); ov.remove(); });
+    r._name=zen2han(mv); cards.push(r); list.appendChild(r);
+  });
+  if(!sorted.length) list.appendChild(el("div",{class:"empty"},pokeName?"この技データがありません":"先にポケモンを選択してください"));
+  search.addEventListener("input",()=>{ const q=zen2han(search.value.trim()); cards.forEach(c=>{ c.style.display=(!q||c._name.indexOf(q)>=0)?"":"none"; }); });
+  ov.addEventListener("click",e=>{ if(e.target===ov) ov.remove(); });
+  panel.append(head,search,list); ov.appendChild(panel); document.body.appendChild(ov);
 }
 
 /* ============ 統計 ============ */
