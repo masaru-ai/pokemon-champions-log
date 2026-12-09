@@ -297,6 +297,15 @@ main{max-width:880px;margin:0 auto;padding:14px 14px 24px}
 .ev-cell .ev-val{text-align:center;font-size:13px;font-weight:700;font-family:ui-monospace,Menlo,monospace}
 .ev-cell.up .ev-val{color:var(--win)} .ev-cell.dn .ev-val{color:var(--lose)}
 
+/* ピッカー内の見出し / 持ち物選択ボタン */
+.move-list .ml-head{font-size:11px;color:var(--sub);font-weight:700;margin:8px 2px 2px}
+.item-select .idot,.move-row .idot{width:26px;height:26px;flex:none;border-radius:6px;background:var(--panel2);border:1px solid var(--line)}
+.item-select .psn{font-weight:700;font-size:15px}
+
+/* 更新トースト */
+.toast{position:fixed;left:50%;transform:translateX(-50%) translateY(140%);bottom:calc(84px + var(--safe-b));z-index:80;background:var(--accent);color:#1a1a1a;font-weight:700;font-size:14px;padding:12px 18px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.4);transition:transform .3s;max-width:92vw;text-align:center}
+.toast.show{transform:translateX(-50%) translateY(0)}
+
 /* Tab bar */
 .tabbar{position:fixed;bottom:0;left:0;right:0;z-index:30;display:flex;background:#0d121d;border-top:1px solid var(--line);
   padding-bottom:var(--safe-b)}

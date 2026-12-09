@@ -9,7 +9,8 @@ for f in champdata.js movedata.js usage.js; do
 done
 cd "$DST"
 if ! git diff --quiet -- data; then
-  git add data
+  printf '{"v":"%s"}\n' "$(date +%Y%m%d%H%M%S)" > version.json   # 開いているサイトへ自動更新を通知
+  git add data version.json
   git commit -m "chore: データ更新 ($(date +%Y-%m-%d))"
   git push
   echo "更新を公開しました。"

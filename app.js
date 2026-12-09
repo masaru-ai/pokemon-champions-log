@@ -99,7 +99,7 @@ function pokeImgHTML(name, style){
 }
 function itemImgHTML(name, style){
   const it=itemByName[name]; if(!it) return "";
-  return `<img class="iimg" src="${SPR.paItem+it[2]+".png"}" data-fb="${SPR.champItem+it[2]+".png"}" onerror="imgFB(this)"${style?` style="${style}"`:""} alt="">`;
+  return `<img loading="lazy" class="iimg" src="${SPR.paItem+it[2]+".png"}" data-fb="${SPR.champItem+it[2]+".png"}" onerror="imgFB(this)"${style?` style="${style}"`:""} alt="">`;
 }
 
 /* 性格 [name, up, dn] 1=A 2=B 3=C 4=D 5=S, 0=無補正 */
@@ -328,11 +328,13 @@ function partyEditor(existing){
         : `<span class="ph">＋ ポケモンを選ぶ（画像・タイプ検索）</span>`;
     }
     pokeBtn.addEventListener("click",()=>openPokePicker(curName, name=>{ curName=name; s.ability=""; renderPokeBtn(); refillByName(); }));
-    // 持ち物（公式画像プレビュー + datalist）
-    const itemIn=el("input",{type:"text",list:"dl-item",placeholder:"持ち物",value:s.item||""});
-    const itemPrev=el("span",{class:"item-prev",html:itemImgHTML(s.item,"width:26px;height:26px")});
-    const itemWrap=el("div",{class:"item-field"},[itemPrev,itemIn]);
-    itemIn.addEventListener("input",()=>{ itemPrev.innerHTML=itemImgHTML(itemIn.value.trim(),"width:26px;height:26px"); });
+    // 持ち物（選択式ピッカー：採用率順・公式イラスト）
+    let curItem=s.item||"";
+    const itemBtn=el("button",{type:"button",class:"poke-select item-select"});
+    function renderItemBtn(){ itemBtn.innerHTML = curItem
+      ? `${itemImgHTML(curItem,"width:30px;height:30px")||'<span class="idot"></span>'}<span class="psn">${esc(curItem)}</span><span class="pch">変更 ▸</span>`
+      : `<span class="ph">＋ 持ち物を選ぶ（採用率順・画像）</span>`; }
+    itemBtn.addEventListener("click",()=>{ if(!curName){ alert("先にポケモンを選択してください。"); return; } openItemPicker(curName, curItem, it=>{ curItem=it; renderItemBtn(); }); });
     const teraSel=el("select"); teraSel.appendChild(el("option",{value:""},"テラス未定"));
     TYPES.forEach(t=>teraSel.appendChild(el("option",{value:t},t))); teraSel.value=s.tera||"";
     const abilitySel=el("select");
@@ -391,17 +393,17 @@ function partyEditor(existing){
       renderPresets();
       moveBtns.forEach((b,j)=>renderMvBtn(b,j));
     }
-    renderPokeBtn(); refillByName(); recalcEv(); applyNatArrows();
+    renderPokeBtn(); renderItemBtn(); refillByName(); recalcEv(); applyNatArrows();
 
     slot.append(
       field("ポケモン", pokeBtn),
-      field("持ち物", itemWrap),
+      field("持ち物", itemBtn),
       fieldRow([["テラスタイプ",teraSel],["特性",abilitySel]]),
       field("性格", natSel),
       field("努力値（32振り / 合計66まで）", el("div",{},[presetWrap,evGrid,evTotal])),
       field("技（採用率の高い順・タップで選択）", el("div",{class:"moves-grid"}, moveBtns))
     );
-    slot._collect = ()=>({ name:curName.trim(), item:itemIn.value.trim(), tera:teraSel.value,
+    slot._collect = ()=>({ name:curName.trim(), item:curItem.trim(), tera:teraSel.value,
       nature:natSel.value, ability:abilitySel.value, moves:curMoves.filter(Boolean),
       evs:evInputs.map(x=>parseInt(x.value,10)||0) });
     box.appendChild(slot);
@@ -506,6 +508,40 @@ function openMovePicker(pokeName, current, onSelect){
   });
   if(!sorted.length) list.appendChild(el("div",{class:"empty"},pokeName?"この技データがありません":"先にポケモンを選択してください"));
   search.addEventListener("input",()=>{ const q=zen2han(search.value.trim()); cards.forEach(c=>{ c.style.display=(!q||c._name.indexOf(q)>=0)?"":"none"; }); });
+  ov.addEventListener("click",e=>{ if(e.target===ov) ov.remove(); });
+  panel.append(head,search,list); ov.appendChild(panel); document.body.appendChild(ov);
+}
+
+/* 持ち物ピッカー：そのポケモンの採用率が高い順・公式イラスト付き（ポケモン選択と同じ方式） */
+function openItemPicker(pokeName, current, onSelect){
+  const old=$("#itemPicker"); if(old) old.remove();
+  const ov=el("div",{class:"picker-backdrop",id:"itemPicker"});
+  const panel=el("div",{class:"picker"});
+  const closeB=el("button",{class:"icon-btn",onclick:()=>ov.remove()},"✕");
+  const head=el("div",{class:"picker-head"},[ el("h3",{},"持ち物を選ぶ"), closeB ]);
+  const search=el("input",{class:"picker-search",type:"search",placeholder:"持ち物名で検索（全アイテム）"});
+  const list=el("div",{class:"move-list"});
+  const u=usageByChamp[pokeName], usage=(u&&u.items)?u.items:[];
+  const pctMap={}; usage.forEach(a=>{ pctMap[a[0]]=a[1]; });
+  const used=usage.map(a=>a[0]);
+  const rest=ALL_ITEM_NAMES.filter(n=>!(n in pctMap));
+  const ordered=used.concat(rest);
+  const cards=[];
+  list.appendChild(el("button",{type:"button",class:"move-row clear",onclick:()=>{ onSelect(""); ov.remove(); }},"― 持ち物なし"));
+  if(used.length) list.appendChild(el("div",{class:"ml-head"},`このポケモンの採用率順（${esc(pokeName)}）`));
+  let addedRestHead=false;
+  ordered.forEach(name=>{
+    const p=pctMap[name];
+    if(!p && !addedRestHead){ list.appendChild(el("div",{class:"ml-head"},"その他すべての持ち物")); addedRestHead=true; }
+    const r=el("button",{type:"button",class:"move-row"+(name===current?" sel":"")});
+    r.innerHTML=`${itemImgHTML(name,"width:26px;height:26px")||'<span class="idot"></span>'}<span class="mr-n">${esc(name)}</span>${p?`<span class="mr-u">${p}%</span>`:""}`;
+    r.addEventListener("click",()=>{ onSelect(name); ov.remove(); });
+    r._name=zen2han(name); cards.push(r); list.appendChild(r);
+  });
+  search.addEventListener("input",()=>{ const q=zen2han(search.value.trim());
+    cards.forEach(c=>{ c.style.display=(!q||c._name.indexOf(q)>=0)?"":"none"; });
+    list.querySelectorAll(".ml-head").forEach(h=>{ h.style.display=q?"none":""; });
+  });
   ov.addEventListener("click",e=>{ if(e.target===ov) ov.remove(); });
   panel.append(head,search,list); ov.appendChild(panel); document.body.appendChild(ov);
 }
@@ -1250,5 +1286,32 @@ function boot(){
   $("#btnNewMatch").addEventListener("click", ()=>matchForm(null));
   $("#btnNewParty").addEventListener("click", ()=>partyEditor(null));
   showTab("matches");
+  // 自動アップデート（新バージョン配信を検知）
+  checkUpdate(true);
+  setInterval(()=>checkUpdate(false), 60000);
+  document.addEventListener("visibilitychange",()=>{ if(!document.hidden) checkUpdate(false); });
+  window.addEventListener("focus",()=>checkUpdate(false));
+}
+
+/* ============ 自動アップデート ============ */
+let _appVer=null;
+async function checkUpdate(initial){
+  try{
+    const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"}); if(!r.ok) return;
+    const j=await r.json(); const v=j.v||"";
+    if(initial){ _appVer=v; return; }
+    if(_appVer && v && v!==_appVer){ onNewVersion(); }
+  }catch(e){}
+}
+function onNewVersion(){
+  // 入力中（モーダル/ピッカーが開いている）ならトースト通知、そうでなければ自動リロード
+  const busy = $("#modal:not(.hidden)") || $("#pokePicker") || $("#movePicker") || $("#itemPicker");
+  if(!busy){ location.reload(); return; }
+  showToast("新しいバージョンがあります。タップで更新", ()=>location.reload());
+}
+function showToast(msg,onClick){
+  let t=$("#toast"); if(!t){ t=el("div",{id:"toast",class:"toast"}); document.body.appendChild(t); }
+  t.textContent=msg; t.classList.add("show");
+  t.onclick=()=>{ t.classList.remove("show"); if(onClick) onClick(); };
 }
 boot();
