@@ -302,6 +302,12 @@ main{max-width:880px;margin:0 auto;padding:14px 14px 24px}
 .item-select .idot,.move-row .idot{width:26px;height:26px;flex:none;border-radius:6px;background:var(--panel2);border:1px solid var(--line)}
 .item-select .psn{font-weight:700;font-size:15px}
 
+/* AI構築提案 */
+.build-out{margin-top:12px}
+.build-mons .mon{min-height:auto}
+.pm-moves{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.pm-move{display:inline-flex;align-items:center;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:2px 6px;font-size:11px}
+
 /* 更新トースト */
 .toast{position:fixed;left:50%;transform:translateX(-50%) translateY(140%);bottom:calc(84px + var(--safe-b));z-index:80;background:var(--accent);color:#1a1a1a;font-weight:700;font-size:14px;padding:12px 18px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.4);transition:transform .3s;max-width:92vw;text-align:center}
 .toast.show{transform:translateX(-50%) translateY(0)}

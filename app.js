@@ -603,13 +603,14 @@ let metaSub = "meta";
 function renderMeta(){
   const b=$("#metaBody"); b.innerHTML="";
   const sub=el("div",{class:"subtabs"});
-  [["meta","メタ環境"],["analyze","自動分析"],["ai","AIレポート"]].forEach(([k,t])=>{
+  [["meta","メタ環境"],["analyze","自動分析"],["ai","AIレポート"],["build","AI構築提案"]].forEach(([k,t])=>{
     sub.appendChild(el("button",{class:metaSub===k?"active":"",onclick:()=>{metaSub=k;renderMeta();}},t));
   });
   b.appendChild(sub);
   const body=el("div"); b.appendChild(body);
   if(metaSub==="meta") renderMetaEnv(body);
   else if(metaSub==="analyze") renderAnalyze(body);
+  else if(metaSub==="build") renderAIBuild(body);
   else renderAI(body);
 }
 
@@ -787,7 +788,7 @@ ${parties}
 冗長な前置きは不要。合計400〜600字程度。`;
 }
 
-async function callClaude(prompt){
+async function callClaude(prompt, opts={}){
   const res=await fetch("https://api.anthropic.com/v1/messages",{
     method:"POST",
     headers:{
@@ -796,12 +797,118 @@ async function callClaude(prompt){
       "anthropic-version":"2023-06-01",
       "anthropic-dangerous-direct-browser-access":"true",
     },
-    body:JSON.stringify({ model:state.settings.model||"claude-sonnet-4-6", max_tokens:1200,
+    body:JSON.stringify({ model:opts.model||state.settings.model||"claude-sonnet-4-6", max_tokens:opts.max_tokens||1200,
       messages:[{role:"user",content:prompt}] }),
   });
   if(!res.ok){ let d=""; try{ d=JSON.stringify(await res.json()); }catch(e){ d=await res.text(); } throw new Error(`${res.status} ${d}`); }
   const j=await res.json();
   return (j.content||[]).map(c=>c.text||"").join("").trim() || "(空の応答)";
+}
+
+/* ============ AI構築提案 ============ */
+let _proposedTeam=null;
+function renderAIBuild(body){
+  const s=state.settings;
+  body.appendChild(el("div",{class:"callout",html:
+    `<b>高性能AIに構築を提案してもらう</b>：現環境の使用率と使用可能ポケモン(Reg M-C)をもとに、Claude がダブルの6体構築(持ち物/特性/テラス/性格/技/努力値)を提案します。そのまま<b>パーティに保存</b>できます。`}));
+
+  const keyIn=el("input",{type:"password",placeholder:"sk-ant-...",value:s.apiKey||""});
+  const modelSel=el("select");
+  [["claude-opus-4-8","Opus 4.8（高性能・推奨）"],["claude-sonnet-4-6","Sonnet 4.6（標準）"],["claude-haiku-4-5-20251001","Haiku 4.5（最速）"]]
+    .forEach(([v,t])=>modelSel.appendChild(el("option",{value:v},t)));
+  modelSel.value=s.model||"claude-opus-4-8";
+  const conceptIn=el("input",{type:"text",placeholder:"使いたいポケモン・コンセプト(任意) 例: ガブリアス軸 / 雨 / トリル"});
+  body.append(field("Anthropic APIキー", keyIn), field("モデル", modelSel), field("条件・コンセプト（任意）", conceptIn));
+
+  const out=el("div",{class:"build-out"});
+  const btn=el("button",{class:"primary",style:"width:100%",onclick:async()=>{
+    s.apiKey=keyIn.value.trim(); s.model=modelSel.value; save();
+    if(!s.apiKey){ alert("APIキーを入力してください。"); return; }
+    btn.disabled=true; out.innerHTML=`<span class="spinner"></span>高性能AIが構築を考案中...（10〜30秒）`;
+    try{
+      const text=await callClaude(buildTeamPrompt(conceptIn.value.trim()), {model:modelSel.value, max_tokens:3500});
+      const obj=extractJSON(text);
+      if(!obj||!Array.isArray(obj.team)) throw new Error("AIの応答を解釈できませんでした。もう一度お試しください。");
+      _proposedTeam=obj; renderProposedTeam(obj, out);
+    }catch(e){ out.innerHTML=`<span style="color:var(--lose)">エラー: ${esc(e.message)}</span>`; }
+    finally{ btn.disabled=false; }
+  }},"🧠 構築を提案してもらう");
+  body.append(btn, el("div",{class:"hint"},"※高性能モデル(Opus)ほど精度が上がりますが料金も上がります。提案はあくまで案です。"), out);
+  if(_proposedTeam) renderProposedTeam(_proposedTeam, out);
+}
+
+function buildTeamPrompt(concept){
+  const meta=USAGE_LIST.slice(0,25).map(u=>`${u.rank}.${u.name}[${(typesOf(u.name)||[]).join("/")}]`).join("、");
+  const legal=ALL_NAMES.join("、");
+  const ms=state.matches;
+  const oppStat={}; ms.forEach(m=>(m.opp||[]).forEach(n=>{ if(n){ (oppStat[n]=oppStat[n]||{w:0,l:0})[m.result==="win"?"w":"l"]++; } }));
+  const lostTo=Object.entries(oppStat).filter(([,s])=>s.l>0).sort((a,b)=>b[1].l-a[1].l).slice(0,6).map(([n])=>n).join("、");
+  return `あなたはポケモンチャンピオンズ(ダブルバトル / レギュレーション Reg M-C / レベル50 / 努力値はSP制: 1能力最大32・6体合計ではなく各ポケ合計66まで)のトップ構築者です。
+強力で一貫性のある6体の構築を1つ提案してください。
+
+# 使用可能ポケモン（この中の日本語名のみ使用。リスト外は禁止）
+${legal}
+
+# 現環境の使用率トップ25（相手に多い＝これらに強く）
+${meta}
+${lostTo?`\n# ユーザーが特に苦手な相手（対策を厚く）\n${lostTo}`:""}
+${concept?`\n# ユーザーの希望・コンセプト（最優先で反映）\n${concept}`:""}
+
+# 制約
+- ダブルバトル前提（ねこだまし/いかく/追い風/トリル/範囲技などダブルの定石を考慮）
+- 各ポケの努力値 ev は [H,A,B,C,D,S] の6数値、各0〜32、合計66以下（SP制）
+- name は必ず上の使用可能ポケモンリストの表記を使う
+- 技は4つ、持ち物・特性・テラスタイプ・性格も必ず指定
+
+# 出力は次のJSONのみ（前後に文章やコードフェンスを付けない）
+{"concept":"構築名と狙いを1〜2文","team":[{"name":"","item":"","ability":"","tera":"","nature":"いじっぱり等","moves":["","","",""],"ev":[0,0,0,0,0,0],"role":"役割を短く"}],"notes":"立ち回り・弱点・対策の補足を3〜5行"}`;
+}
+
+function extractJSON(text){
+  if(!text) return null;
+  let t=text.trim().replace(/^```(json)?/i,"").replace(/```$/,"").trim();
+  const i=t.indexOf("{"), j=t.lastIndexOf("}");
+  if(i<0||j<0) return null;
+  try{ return JSON.parse(t.slice(i,j+1)); }catch(e){ return null; }
+}
+
+function renderProposedTeam(obj, out){
+  const team=(obj.team||[]).slice(0,6);
+  const cards=team.map(m=>{
+    const nm=resolveChampName(m.name)||m.name;
+    const t=typesOf(nm);
+    const evs=Array.isArray(m.ev)?m.ev.map(x=>Math.max(0,Math.min(32,parseInt(x,10)||0))):null;
+    const moves=(m.moves||[]).filter(Boolean).map(mv=>`<span class="pm-move">${moveCatBadge(mv)}${esc(mv)}</span>`).join("");
+    return `<div class="mon">
+      <div class="mon-h">${pokeImgHTML(nm,"width:34px;height:34px")}<span class="mn">${esc(m.name)}</span></div>
+      <div>${typePillsHTML(t)}</div>
+      <div class="mi">${m.item?`${itemImgHTML(m.item,"width:16px;height:16px;vertical-align:-3px")||""} ${esc(m.item)}`:""}${m.ability?` ・ ${esc(m.ability)}`:""}</div>
+      <div class="mi">${m.tera?`テラ ${esc(m.tera)}`:""}${m.nature?` ・ ${esc(natLabel(m.nature))}`:""}</div>
+      ${evs&&evs.some(Boolean)?`<div class="mi ev">${esc(evSpreadLabel(evs))}</div>`:""}
+      ${m.role?`<div class="mi">${esc(m.role)}</div>`:""}
+      <div class="pm-moves">${moves}</div></div>`;
+  }).join("");
+  out.innerHTML=
+    `${obj.concept?`<div class="callout"><b>${esc(obj.concept)}</b></div>`:""}
+     <div class="mons build-mons">${cards}</div>
+     ${obj.notes?`<div class="memo" style="margin-top:12px">${esc(obj.notes)}</div>`:""}`;
+  const save=el("button",{class:"primary",style:"width:100%;margin-top:12px",onclick:()=>saveProposedTeam(obj)},"＋ このパーティを保存");
+  const regen=el("div",{class:"hint",style:"margin-top:8px"},"気に入らなければ上の「構築を提案してもらう」で作り直せます。");
+  out.appendChild(save); out.appendChild(regen);
+}
+
+function saveProposedTeam(obj){
+  const slots=(obj.team||[]).slice(0,6).map(m=>({
+    name:(resolveChampName(m.name)||m.name||"").trim(),
+    item:(m.item||"").trim(), tera:(m.tera||"").trim(), nature:(m.nature||"").trim(), ability:(m.ability||"").trim(),
+    moves:(m.moves||[]).filter(Boolean),
+    evs:Array.isArray(m.ev)?m.ev.map(x=>Math.max(0,Math.min(32,parseInt(x,10)||0))).concat([0,0,0,0,0,0]).slice(0,6):[0,0,0,0,0,0]
+  })).filter(s=>s.name);
+  const name=(obj.concept||"AI構築").slice(0,24);
+  state.parties.push({id:uid(), name:"🧠 "+name, slots});
+  save();
+  showToast("パーティに保存しました");
+  showTab("parties");
 }
 
 /* ============ ダメージ計算エンジン（pokemon-champions より移植） ============ */
