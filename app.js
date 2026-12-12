@@ -1392,12 +1392,25 @@ function boot(){
   }
   $("#btnNewMatch").addEventListener("click", ()=>matchForm(null));
   $("#btnNewParty").addEventListener("click", ()=>partyEditor(null));
+  $("#btnShare").addEventListener("click", shareApp);
   showTab("matches");
   // 自動アップデート（新バージョン配信を検知）
   checkUpdate(true);
   setInterval(()=>checkUpdate(false), 60000);
   document.addEventListener("visibilitychange",()=>{ if(!document.hidden) checkUpdate(false); });
   window.addEventListener("focus",()=>checkUpdate(false));
+}
+
+/* ============ 共有（LINE等） ============ */
+const PUBLIC_URL="https://masaru-ai.github.io/pokemon-champions-log/";
+function shareApp(){
+  const data={ title:"ポケモンチャンピオンズ 対戦ログ", text:"対戦記録・ダメージ計算・AI構築提案アプリ", url:PUBLIC_URL };
+  if(navigator.share){ navigator.share(data).catch(()=>{}); return; }
+  // フォールバック：URLをコピーしてLINE共有ページを開く
+  const u=encodeURIComponent(PUBLIC_URL);
+  if(navigator.clipboard) navigator.clipboard.writeText(PUBLIC_URL).catch(()=>{});
+  window.open("https://social-plugins.line.me/lineit/share?url="+u, "_blank");
+  showToast("URLをコピーしました。LINE等に貼り付けて送れます");
 }
 
 /* ============ 自動アップデート ============ */
