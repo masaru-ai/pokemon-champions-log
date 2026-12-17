@@ -970,12 +970,17 @@ function resolveMoveType(mTypeBase,ability,moveName,aTera){
 }
 function koText(rolls,HP){ const min=rolls[0],max=rolls[15]; if(!min) return 'こうかなし（無効）'; const g=Math.ceil(HP/min),p=Math.ceil(HP/max); if(g===p) return '確定'+g+'発'; const kc=rolls.filter(x=>x*p>=HP).length; return '乱数'+p+'発 ('+Math.round(kc/16*100)+'%) 〜 確定'+g+'発'; }
 
-/* 特殊威力技：HP依存は自動計算、素早さ/重さ依存はヒント＋手入力 */
+/* 特殊威力技：HP依存・速度依存は自動計算、重さ依存はヒント＋手入力 */
 const HP_MOVES=new Set(["ふんか","しおふき","ドラゴンエナジー"]);
-const VAR_HINT={"ジャイロボール":"25×相手すばやさ÷自分すばやさ（最大150）","エレキボール":"自分÷相手のすばやさ比で40〜150","けたぐり":"相手の重さで20〜120","くさむすび":"相手の重さで20〜120","ヘビーボンバー":"重さ比で40〜120","ヒートスタンプ":"重さ比で40〜120","ハードプレス":"相手の残HP割合に比例（最大100）","ふくろだたき":"手持ちの攻撃実数値で変動"};
+const SPEED_MOVES=new Set(["エレキボール","ジャイロボール"]);
+const VAR_HINT={"けたぐり":"相手の重さで20〜120","くさむすび":"相手の重さで20〜120","ヘビーボンバー":"重さ比で40〜120","ヒートスタンプ":"重さ比で40〜120","ハードプレス":"相手の残HP割合に比例（最大100）","ふくろだたき":"手持ちの攻撃実数値で変動"};
 function applyMoveSpecial(mv){
   const h=$("#k-move-hint"); if(!h) return;
   if(HP_MOVES.has(mv)){ const base=(moveByJp[mv]&&moveByJp[mv][1])||150; const hp=Math.max(1,Math.min(100,parseInt($("#k-a-hp").value,10)||100)); $("#k-a-power").value=Math.floor(base*hp/100); h.textContent=`HP依存技：最大威力${base}×残HP${hp}% ＝ 威力${$("#k-a-power").value}`; h.style.display="block"; return; }
+  if(SPEED_MOVES.has(mv)){ const us=parseInt($("#k-a-spe").value,10)||0, ts=parseInt($("#k-d-spe").value,10)||0; let p;
+    if(mv==="エレキボール"){ const r=(us&&ts)?us/ts:0; p=r>=4?150:r>=3?120:r>=2?80:r>=1?60:40; h.textContent=`エレキボール：自分${us}/相手${ts} → 威力${p}`; }
+    else { p=us?Math.min(150,Math.max(1,Math.floor(25*ts/us))):1; h.textContent=`ジャイロボール：25×相手${ts}÷自分${us} → 威力${p}`; }
+    $("#k-a-power").value=p; h.style.display="block"; return; }
   if(VAR_HINT[mv]){ h.innerHTML=`⚠ 威力が変動する技（${VAR_HINT[mv]}）。<b>威力を手動入力</b>してください。`; h.style.display="block"; return; }
   h.style.display="none"; h.textContent="";
 }
@@ -1007,7 +1012,8 @@ function renderCalc(){
       <div class="field"><label>パーティから読込</label><select id="k-a-load"></select></div>
       <div class="field"><label>ポケモン</label><button type="button" class="poke-select" id="k-a-poke"><span class="ph">＋ ポケモンを選ぶ</span></button><div class="base-line" id="k-a-base"></div></div>
       <div class="field"><label>技</label><select id="k-a-move"></select><div class="move-hint" id="k-move-hint"></div></div>
-      <div class="field"><label>攻撃側の残りHP%（ふんか/しおふき等のHP依存技）</label><input type="number" id="k-a-hp" min="1" max="100" value="100"></div>
+      <div class="field row"><div><label>攻撃側の残りHP%（ふんか等）</label><input type="number" id="k-a-hp" min="1" max="100" value="100"></div>
+        <div><label>攻撃側すばやさ実数値（ジャイロ/エレキボール）</label><input type="number" id="k-a-spe" min="0" value="0"></div></div>
       <div class="field"><label>固定/割合ダメージ技</label><select id="k-a-fixed">
         <option value="">通常（ダメージ計算式）</option>
         <option value="seismic">ちきゅうなげ / ナイトヘッド（Lv=50 固定）</option>
@@ -1037,6 +1043,7 @@ function renderCalc(){
         <div><label>防御/特防(SP)</label><input type="number" id="k-d-defev" min="0" max="32" value="0"></div></div>
       <div class="field row"><div><label>HP実数値(直接)</label><input type="number" id="k-d-hp" min="0" value="0"></div>
         <div><label>防御実数値(直接)</label><input type="number" id="k-d-def" min="0" value="0"></div></div>
+      <div class="field"><label>相手すばやさ実数値（速度依存技用）</label><input type="number" id="k-d-spe" min="0" value="0"></div>
     </div>
 
     <div class="calc-panel"><div class="cp-h">🌤 場の条件</div>
@@ -1100,6 +1107,7 @@ function wireCalc(){
     applyMoveSpecial(this.value); runForward();
   });
   $("#k-a-hp").addEventListener("input",()=>{ const mv=$("#k-a-move").value; if(HP_MOVES.has(mv)) applyMoveSpecial(mv); runForward(); });
+  ["k-a-spe","k-d-spe"].forEach(id=>$("#"+id).addEventListener("input",()=>{ const mv=$("#k-a-move").value; if(SPEED_MOVES.has(mv)) applyMoveSpecial(mv); runForward(); }));
 
   // パーティ読込
   function applyLoad(side, val){
@@ -1154,7 +1162,8 @@ let calcWire=null;
 function renderCalcPokeBtn(btn,name){ btn.innerHTML = name? `${pokeImgHTML(name,"width:34px;height:34px")}<span class="psn">${esc(name)}</span><span class="pst">${typePillsHTML(typesOf(name))}</span><span class="pch">変更 ▸</span>` : `<span class="ph">＋ ポケモンを選ぶ</span>`; }
 const BS_KEYS=["H","A","B","C","D","S"];
 function baseStatHTML(name){ const st=statsOf(name); if(!st) return ""; const tot=st.reduce((a,b)=>a+b,0); return st.map((v,i)=>`<span class="bs"><b>${BS_KEYS[i]}</b>${v}</span>`).join("")+`<span class="bst">合計${tot}</span>`; }
-function fillCalcBase(side){ const el=$("#k-"+side+"-base"); if(!el) return; el.innerHTML=baseStatHTML($("#k-"+side+"-poke").dataset.name); }
+function fillCalcBase(side){ const name=$("#k-"+side+"-poke").dataset.name; const el=$("#k-"+side+"-base"); if(el) el.innerHTML=baseStatHTML(name);
+  const st=statsOf(name), sp=$("#k-"+side+"-spe"); if(sp&&st) sp.value=calcStatReal(st[5],0,1,false); }   // すばやさ実数値を無振り基準で自動入力（編集可）
 
 function setCalcMode(m){
   calcMode=m;
