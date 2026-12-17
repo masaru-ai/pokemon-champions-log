@@ -71,9 +71,12 @@ function statsOf(name){ const e=entryOf(name); return e ? e[2] : null; }
 function abilitiesOf(name){ const e=entryOf(name); return e ? (e[9]||[]) : []; }
 function movesOf(name){ const e=entryOf(name); if(!e) return []; return (e[8]||[]).map(tid=> (MOVES[tid]&&MOVES[tid][0]) || tid ); }
 // 使用率ランキング（rank順）
+// 姿違い（rank=null）には同じ図鑑番号の本体の順位を割り当ててランキングへ組み込む
+const _dexRank={};
+Object.keys(USAGE).forEach(k=>{ if(k==="__total")return; const u=USAGE[k]; if(u.rank!=null){ const d=u.dex; if(_dexRank[d]==null||u.rank<_dexRank[d]) _dexRank[d]=u.rank; } });
 const USAGE_LIST = Object.keys(USAGE).filter(k=>k!=="__total")
-  .map(name=>({name, ...USAGE[name]}))
-  .sort((a,b)=>(a.rank||9999)-(b.rank||9999));
+  .map(name=>{ const u=USAGE[name]; const erank=(u.rank!=null)?u.rank:(_dexRank[u.dex]!=null?_dexRank[u.dex]:9999); return {name, ...u, erank, isForm:u.rank==null}; })
+  .sort((a,b)=> (a.erank-b.erank) || ((a.isForm?1:0)-(b.isForm?1:0)) || a.name.localeCompare(b.name));
 
 /* ============ 画像・アイテム・性格・スキン特性（既存プロジェクトから移植） ============ */
 const CHAMP_ITEMS = window.CHAMP_ITEMS || [];              // [JP名, EN名, 画像slug]
@@ -126,7 +129,7 @@ function moveUsagePct(name){ const u=usageByChamp[name]; const m={}; if(u&&u.mov
 // 採用率（順位ベースの上位パーセンタイル）。rankOf: 使用率エントリの順位
 const USAGE_TOTAL=(USAGE && USAGE.__total) || USAGE_LIST.length || 0;
 function topPctOfRank(rank){ return (rank&&USAGE_TOTAL)?Math.max(1,Math.ceil(rank/USAGE_TOTAL*100)):null; }
-function adoptionLabel(name){ const u=usageByChamp[name]; const p=u?topPctOfRank(u.rank):null; return p?`採用上位${p}%`:""; }
+function adoptionLabel(name){ const u=usageByChamp[name]; const p=u?topPctOfRank(u.erank!=null?u.erank:u.rank):null; return p?`採用上位${p}%`:""; }
 // 採用率が最も高い特性（使用可能な特性の中から）
 function topAbility(name){ const abs=abilitiesOf(name); if(!abs.length) return ""; const u=usageByChamp[name];
   if(u&&u.abilities){ for(const a of u.abilities){ if(abs.includes(a[0])) return a[0]; } } return abs[0]; }
@@ -628,11 +631,12 @@ function renderMetaEnv(body){
   USAGE_LIST.forEach(u=>{
     const t=typesOf(u.name);
     const wk=t.length?weaknesses(t).weak.map(x=>x[0]).slice(0,6):[];
-    const adopt=topPctOfRank(u.rank);
+    const adopt=topPctOfRank(u.erank!=null?u.erank:u.rank);
     const card=el("div",{class:"meta-card"});
     const head=el("div",{class:"meta-head"});
+    const rnk=(u.erank!=null?u.erank:u.rank)||"-";
     head.innerHTML=
-      `<span class="rk">${u.rank||"-"}位</span>
+      `<span class="rk">${rnk}位${u.isForm?'<br><span style="font-size:9px" class="hint">姿</span>':""}</span>
        ${pokeImgHTML(u.name,"width:42px;height:42px")}
        <div class="mc-main"><div class="nm">${esc(u.name)} ${typePillsHTML(t)}</div>
          <div class="det">${adopt?`<b style="color:var(--accent2)">採用上位${adopt}%</b> ・ `:""}弱点 ${typePillsHTML(wk)||"<span class=hint>不明</span>"}</div></div>
