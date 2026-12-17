@@ -979,19 +979,21 @@ const VAR_HINT={"ハードプレス":"相手の残HP割合に比例（最大100�
 // 連続技: [最小ヒット, 最大ヒット]（1発の威力は通常どおり、ヒット数ぶん加算）
 const MULTI_HIT={"タネマシンガン":[2,5],"ロックブラスト":[2,5],"とげキャノン":[2,5],"ボーンラッシュ":[2,5],"みだれづき":[2,5],"みずしゅりけん":[2,5],"れんぞくパンチ":[2,5],"おうふくビンタ":[2,5],"スケイルショット":[2,5],"つららばり":[2,5],"ミサイルばり":[2,5],"にどげり":[2,2],"ダブルアタック":[2,2],"ダブルチョップ":[2,2],"ダブルニードル":[2,2],"タネばくだん":[1,1]};
 function weightOf(name){ const e=entryOf(name); return (e&&e[10])||0; }
+const SP_FIELDS=["k-f-hp","k-f-spea","k-f-wta","k-f-hits","k-f-sped","k-f-wtd"];
+function showSpFields(ids){ SP_FIELDS.forEach(f=>{ const el=$("#"+f); if(el) el.style.display = ids.includes(f)?"block":"none"; }); }
 function applyMoveSpecial(mv){
   const h=$("#k-move-hint"); if(!h) return;
-  if(HP_MOVES.has(mv)){ const base=(moveByJp[mv]&&moveByJp[mv][1])||150; const hp=Math.max(1,Math.min(100,parseInt($("#k-a-hp").value,10)||100)); $("#k-a-power").value=Math.floor(base*hp/100); h.textContent=`HP依存技：最大威力${base}×残HP${hp}% ＝ 威力${$("#k-a-power").value}`; h.style.display="block"; return; }
-  if(SPEED_MOVES.has(mv)){ const us=parseInt($("#k-a-spe").value,10)||0, ts=parseInt($("#k-d-spe").value,10)||0; let p;
+  if(HP_MOVES.has(mv)){ showSpFields(["k-f-hp"]); const base=(moveByJp[mv]&&moveByJp[mv][1])||150; const hp=Math.max(1,Math.min(100,parseInt($("#k-a-hp").value,10)||100)); $("#k-a-power").value=Math.floor(base*hp/100); h.textContent=`HP依存技：最大威力${base}×残HP${hp}% ＝ 威力${$("#k-a-power").value}`; h.style.display="block"; return; }
+  if(SPEED_MOVES.has(mv)){ showSpFields(["k-f-spea","k-f-sped"]); const us=parseInt($("#k-a-spe").value,10)||0, ts=parseInt($("#k-d-spe").value,10)||0; let p;
     if(mv==="エレキボール"){ const r=(us&&ts)?us/ts:0; p=r>=4?150:r>=3?120:r>=2?80:r>=1?60:40; h.textContent=`エレキボール：自分${us}/相手${ts} → 威力${p}`; }
     else { p=us?Math.min(150,Math.max(1,Math.floor(25*ts/us))):1; h.textContent=`ジャイロボール：25×相手${ts}÷自分${us} → 威力${p}`; }
     $("#k-a-power").value=p; h.style.display="block"; return; }
-  if(WEIGHT_TGT.has(mv)){ const tw=parseFloat($("#k-d-wt").value)||0; const p=tw>=200?120:tw>=100?100:tw>=50?80:tw>=25?60:tw>=10?40:20; $("#k-a-power").value=p; h.textContent=`重さ依存：相手${tw}kg → 威力${p}`; h.style.display="block"; return; }
-  if(WEIGHT_RATIO.has(mv)){ const aw=parseFloat($("#k-a-wt").value)||0, tw=parseFloat($("#k-d-wt").value)||0; const r=(aw&&tw)?aw/tw:0; const p=r>=5?120:r>=4?100:r>=3?80:r>=2?60:40; $("#k-a-power").value=p; h.textContent=`重さ比：自分${aw}/相手${tw}kg → 威力${p}`; h.style.display="block"; return; }
-  if(VAR_HINT[mv]){ h.innerHTML=`⚠ 威力が変動する技（${VAR_HINT[mv]}）。<b>威力を手動入力</b>してください。`; h.style.display="block"; return; }
-  if(MULTI_HIT[mv]){ const [mn,mx]=MULTI_HIT[mv]; const hi=$("#k-hits"); if(hi) hi.value=mx; h.textContent=`連続技：${mn===mx?mn:mn+"〜"+mx}回ヒット。実際に当たった回数を「ヒット数」に入力`; h.style.display="block"; return; }
+  if(WEIGHT_TGT.has(mv)){ showSpFields(["k-f-wtd"]); const tw=parseFloat($("#k-d-wt").value)||0; const p=tw>=200?120:tw>=100?100:tw>=50?80:tw>=25?60:tw>=10?40:20; $("#k-a-power").value=p; h.textContent=`重さ依存：相手${tw}kg → 威力${p}`; h.style.display="block"; return; }
+  if(WEIGHT_RATIO.has(mv)){ showSpFields(["k-f-wta","k-f-wtd"]); const aw=parseFloat($("#k-a-wt").value)||0, tw=parseFloat($("#k-d-wt").value)||0; const r=(aw&&tw)?aw/tw:0; const p=r>=5?120:r>=4?100:r>=3?80:r>=2?60:40; $("#k-a-power").value=p; h.textContent=`重さ比：自分${aw}/相手${tw}kg → 威力${p}`; h.style.display="block"; return; }
+  if(VAR_HINT[mv]){ showSpFields([]); h.innerHTML=`⚠ 威力が変動する技（${VAR_HINT[mv]}）。<b>威力を手動入力</b>してください。`; h.style.display="block"; return; }
+  if(MULTI_HIT[mv]){ showSpFields(["k-f-hits"]); const [mn,mx]=MULTI_HIT[mv]; const hi=$("#k-hits"); if(hi) hi.value=mx; h.textContent=`連続技：${mn===mx?mn:mn+"〜"+mx}回ヒット。実際に当たった回数を「ヒット数」に入力`; h.style.display="block"; return; }
   const hi=$("#k-hits"); if(hi) hi.value=1;   // 通常技はヒット数を1に戻す
-  h.style.display="none"; h.textContent="";
+  showSpFields([]); h.style.display="none"; h.textContent="";
 }
 
 /* ============ ダメージ計算タブ ============ */
@@ -1021,10 +1023,10 @@ function renderCalc(){
       <div class="field"><label>パーティから読込</label><select id="k-a-load"></select></div>
       <div class="field"><label>ポケモン</label><button type="button" class="poke-select" id="k-a-poke"><span class="ph">＋ ポケモンを選ぶ</span></button><div class="base-line" id="k-a-base"></div></div>
       <div class="field"><label>技</label><select id="k-a-move"></select><div class="move-hint" id="k-move-hint"></div></div>
-      <div class="field row"><div><label>攻撃側の残りHP%（ふんか等）</label><input type="number" id="k-a-hp" min="1" max="100" value="100"></div>
-        <div><label>攻撃側すばやさ実数値（ジャイロ/エレキボール）</label><input type="number" id="k-a-spe" min="0" value="0"></div></div>
-      <div class="field row"><div><label>攻撃側の重さkg（ヘビーボンバー等・自動）</label><input type="number" id="k-a-wt" min="0" step="0.1" value="0"></div>
-        <div><label>ヒット数（連続技：何回当たったか）</label><input type="number" id="k-hits" min="1" max="10" value="1"></div></div>
+      <div class="field sp-field" id="k-f-hp"><label>攻撃側の残りHP%（ふんか/しおふき等）</label><input type="number" id="k-a-hp" min="1" max="100" value="100"></div>
+      <div class="field sp-field" id="k-f-spea"><label>攻撃側のすばやさ実数値（ジャイロ/エレキボール）</label><input type="number" id="k-a-spe" min="0" value="0"></div>
+      <div class="field sp-field" id="k-f-wta"><label>攻撃側の重さkg（ヘビーボンバー等）</label><input type="number" id="k-a-wt" min="0" step="0.1" value="0"></div>
+      <div class="field sp-field" id="k-f-hits"><label>ヒット数（連続技：何回当たったか）</label><input type="number" id="k-hits" min="1" max="10" value="1"></div>
       <div class="field"><label>固定/割合ダメージ技</label><select id="k-a-fixed">
         <option value="">通常（ダメージ計算式）</option>
         <option value="seismic">ちきゅうなげ / ナイトヘッド（Lv=50 固定）</option>
@@ -1037,8 +1039,8 @@ function renderCalc(){
         <div><label>持ち物</label><input type="text" id="k-a-item" list="dl-item" placeholder="なし"></div></div>
       <div class="field row"><div><label>テラス</label><select id="k-a-tera">${typeOpts("なし",null)}</select></div>
         <div><label>ランク</label><select id="k-a-rank">${rankOpts(0)}</select></div></div>
-      <div class="field row"><div><label>性格</label><select id="k-a-nat">${natOpts("")}</select></div>
-        <div><label>攻撃/特攻 努力値(SP)</label><input type="number" id="k-a-ev" min="0" max="32" value="0"></div>
+      <div class="field row"><div><label>攻撃側 性格補正</label><select id="k-a-nat"><option value="1.1">↑上昇(×1.1)</option><option value="1" selected>無補正(×1.0)</option><option value="0.9">↓下降(×0.9)</option></select></div>
+        <div><label>攻撃/特攻 努力値(0〜32)</label><input type="number" id="k-a-ev" min="0" max="32" value="0"><button type="button" class="ev32" data-t="k-a-ev">32振り</button></div>
         <div><label>実数値(直接・任意)</label><input type="number" id="k-a-stat" min="0" value="0"></div></div>
     </div>
 
@@ -1049,13 +1051,13 @@ function renderCalc(){
         <div><label>持ち物</label><input type="text" id="k-d-item" list="dl-item" placeholder="なし"></div></div>
       <div class="field row"><div><label>テラス</label><select id="k-d-tera">${typeOpts("なし",null)}</select></div>
         <div><label>ランク</label><select id="k-d-rank">${rankOpts(0)}</select></div></div>
-      <div class="field row"><div><label>性格</label><select id="k-d-nat">${natOpts("")}</select></div>
-        <div><label>HP 努力値(SP)</label><input type="number" id="k-d-hpev" min="0" max="32" value="0"></div>
-        <div><label>防御/特防(SP)</label><input type="number" id="k-d-defev" min="0" max="32" value="0"></div></div>
+      <div class="field row"><div><label>防御側 性格補正</label><select id="k-d-nat"><option value="1.1">↑上昇(×1.1)</option><option value="1" selected>無補正(×1.0)</option><option value="0.9">↓下降(×0.9)</option></select></div>
+        <div><label>HP 努力値(0〜32)</label><input type="number" id="k-d-hpev" min="0" max="32" value="0"><button type="button" class="ev32" data-t="k-d-hpev">32振り</button></div>
+        <div><label>防御/特防(0〜32)</label><input type="number" id="k-d-defev" min="0" max="32" value="0"><button type="button" class="ev32" data-t="k-d-defev">32振り</button></div></div>
       <div class="field row"><div><label>HP実数値(直接)</label><input type="number" id="k-d-hp" min="0" value="0"></div>
         <div><label>防御実数値(直接)</label><input type="number" id="k-d-def" min="0" value="0"></div></div>
-      <div class="field row"><div><label>相手すばやさ実数値（速度依存技）</label><input type="number" id="k-d-spe" min="0" value="0"></div>
-        <div><label>相手の重さkg（けたぐり等・自動入力）</label><input type="number" id="k-d-wt" min="0" step="0.1" value="0"></div></div>
+      <div class="field sp-field" id="k-f-sped"><label>相手のすばやさ実数値（速度依存技）</label><input type="number" id="k-d-spe" min="0" value="0"></div>
+      <div class="field sp-field" id="k-f-wtd"><label>相手の重さkg（けたぐり/ヘビーボンバー等）</label><input type="number" id="k-d-wt" min="0" step="0.1" value="0"></div>
     </div>
 
     <div class="calc-panel"><div class="cp-h">🌤 場の条件</div>
@@ -1122,14 +1124,16 @@ function wireCalc(){
   ["k-a-spe","k-d-spe"].forEach(id=>$("#"+id).addEventListener("input",()=>{ const mv=$("#k-a-move").value; if(SPEED_MOVES.has(mv)) applyMoveSpecial(mv); runForward(); }));
   ["k-a-wt","k-d-wt"].forEach(id=>$("#"+id).addEventListener("input",()=>{ const mv=$("#k-a-move").value; if(WEIGHT_TGT.has(mv)||WEIGHT_RATIO.has(mv)) applyMoveSpecial(mv); runForward(); }));
   $("#k-hits").addEventListener("input",runForward);
+  $("#calcBody").addEventListener("click",e=>{ const b=e.target.closest(".ev32"); if(!b) return; const t=$("#"+b.dataset.t); t.value=32; t.dispatchEvent(new Event("input",{bubbles:true})); });
 
   // パーティ読込
   function applyLoad(side, val){
     if(!val) return; const [pi,si]=val.split(":").map(Number); const s=state.parties[pi]&&state.parties[pi].slots[si]; if(!s) return;
     const P=side==="a"?"k-a":"k-d"; const btn=$("#"+P+"-poke"); btn.dataset.name=s.name; renderCalcPokeBtn(btn,s.name); fillCalcBase(side);
     const evs=(s.evs&&s.evs.length===6)?s.evs.slice():[0,0,0,0,0,0];
-    if(side==="a"){ fillAbil($("#k-a-abil"),s.name,s.ability); fillMoves(s.name); $("#k-a-item").value=s.item||""; $("#k-a-tera").value=s.tera||""; $("#k-a-nat").value=s.nature||""; $("#k-a-stat").value=0; calcEV.a=evs; }
-    else { fillAbil($("#k-d-abil"),s.name,s.ability); $("#k-d-item").value=s.item||""; $("#k-d-tera").value=s.tera||""; $("#k-d-nat").value=s.nature||""; $("#k-d-hp").value=0; $("#k-d-def").value=0; calcEV.d=evs; }
+    const cls=$("#k-a-cls").value;
+    if(side==="a"){ fillAbil($("#k-a-abil"),s.name,s.ability); fillMoves(s.name); $("#k-a-item").value=s.item||""; $("#k-a-tera").value=s.tera||""; $("#k-a-nat").value=String(natMultFor(s.nature, cls==="物理"?1:3)); $("#k-a-stat").value=0; calcEV.a=evs; }
+    else { fillAbil($("#k-d-abil"),s.name,s.ability); $("#k-d-item").value=s.item||""; $("#k-d-tera").value=s.tera||""; $("#k-d-nat").value=String(natMultFor(s.nature, cls==="物理"?2:4)); $("#k-d-hp").value=0; $("#k-d-def").value=0; calcEV.d=evs; }
     calcWire.refreshEVFields();
     runForward();
   }
@@ -1218,12 +1222,12 @@ function readCalc(){
   // 攻撃実数値
   const aStatIdx=cls==="物理"?1:3, baseA=aP?(cls==="物理"?aP[2][1]:aP[2][3]):0;
   function computeA(evSp,natName,item,abil){ let A=parseInt($("#k-a-stat").value,10)||0;
-    if(A<=0){ if(!aP) return 0; A=calcStatReal(baseA,spToEv(evSp),natMultFor(natName,aStatIdx),false); }
+    if(A<=0){ if(!aP) return 0; A=calcStatReal(baseA,spToEv(evSp),parseFloat(natName)||1,false); }
     A=applyRank(A,aRank); A=Math.floor(A*atkStatMult(item,cls)*abilAtkStatX(abil,cls)); return A; }
   // 防御実数値・HP
   const dStatIdx=cls==="物理"?2:4, baseD=cls==="物理"?dP[2][2]:dP[2][4], baseHP=dP[2][0];
   function computeD(evSp,natName,item){ let D=parseInt($("#k-d-def").value,10)||0;
-    if(D<=0){ D=calcStatReal(baseD,spToEv(evSp),natMultFor(natName,dStatIdx),false); }
+    if(D<=0){ D=calcStatReal(baseD,spToEv(evSp),parseFloat(natName)||1,false); }
     D=applyRank(D,dRank); D=Math.floor(D*defStatMult(item,cls)); return D; }
   function computeHP(evSp){ let H=parseInt($("#k-d-hp").value,10)||0; if(H<=0) H=calcStatReal(baseHP,spToEv(evSp),1,true); return H; }
   return {aP,dP,power,cls,mType,mTypeBase,skinMult,eff,stab,weather,spread,crit,burn,other,
