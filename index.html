@@ -91,9 +91,17 @@
 </div>
 
 <!-- データは既存プロジェクト(pokemon-champions)への symlink。launchd 週次更新で自動同期 -->
-<script src="data/champdata.js"></script>
-<script src="data/movedata.js"></script>
-<script src="data/usage.js"></script>
-<script src="app.js"></script>
+<!-- バージョン付きで順番に読み込み（毎デプロイでキャッシュを確実に無効化し最新を取得） -->
+<script>
+(function(){
+  var files=["data/champdata.js","data/movedata.js","data/usage.js","app.js"];
+  function load(i,v){ if(i>=files.length) return; var s=document.createElement("script"); s.src=files[i]+"?v="+v;
+    s.onload=function(){ load(i+1,v); }; s.onerror=function(){ load(i+1,v); }; document.body.appendChild(s); }
+  fetch("version.json?t="+Date.now(),{cache:"no-store"})
+    .then(function(r){ return r.json(); })
+    .then(function(j){ load(0,(j&&j.v)||Date.now()); })
+    .catch(function(){ load(0,Date.now()); });
+})();
+</script>
 </body>
 </html>
