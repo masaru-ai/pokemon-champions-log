@@ -611,15 +611,14 @@ let metaSub = "meta";
 function renderMeta(){
   const b=$("#metaBody"); b.innerHTML="";
   const sub=el("div",{class:"subtabs"});
-  [["meta","メタ環境"],["analyze","自動分析"],["ai","AIレポート"],["build","AI構築提案"]].forEach(([k,t])=>{
+  if(metaSub!=="meta" && metaSub!=="analyze") metaSub="meta";   // 有料AIタブは廃止（無料のみ）
+  [["meta","メタ環境"],["analyze","自動分析"]].forEach(([k,t])=>{
     sub.appendChild(el("button",{class:metaSub===k?"active":"",onclick:()=>{metaSub=k;renderMeta();}},t));
   });
   b.appendChild(sub);
   const body=el("div"); b.appendChild(body);
-  if(metaSub==="meta") renderMetaEnv(body);
-  else if(metaSub==="analyze") renderAnalyze(body);
-  else if(metaSub==="build") renderAIBuild(body);
-  else renderAI(body);
+  if(metaSub==="analyze") renderAnalyze(body);
+  else renderMetaEnv(body);
 }
 
 function renderMetaEnv(body){
