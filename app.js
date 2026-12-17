@@ -1102,6 +1102,7 @@ function wireCalc(){
       const nm=$("#k-a-poke").dataset.name;
       fillAbil($("#k-a-abil"), nm);
       fillMoves(nm);
+      applyMoveSpecial($("#k-a-move").value||"");   // 技がリセットされたら特殊欄を隠す
     } else {
       fillAbil($("#k-d-abil"), $("#k-d-poke").dataset.name);
     }
