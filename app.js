@@ -749,19 +749,21 @@ function renderAnalyze(body){
     body.appendChild(el("div",{class:"hint"},"※タイプ相性のみの簡易診断（威力・特性・テラス・耐久は未考慮）。テラスで弱点は変えられます。"));
   }
 
-  // 2) 環境トップへの対策（使用率上位8体）
+  // 2) 全ポケモンへの対策（使用率順・全件・画像つき）
   if(USAGE_LIST.length){
-    body.appendChild(el("div",{class:"callout",html:`<b>環境トップへの対策</b>（使用率上位・あなたの手持ちで刺さるタイプ）`}));
+    body.appendChild(el("div",{class:"callout",html:`<b>全ポケモンへの対策</b>（使用率順・全${USAGE_LIST.length}体／あなたの手持ちで刺さるタイプ）`}));
     const myTypes=myPartyAttackTypes();
-    USAGE_LIST.slice(0,8).forEach(u=>{
+    USAGE_LIST.forEach(u=>{
       const t=typesOf(u.name); if(!t.length) return;
       const wk=weaknesses(t).weak.map(w=>w[0]);
       const have=wk.filter(x=>myTypes.has(x));
+      const rnk=(u.erank!=null?u.erank:u.rank)||"-";
       const row=el("div",{class:"meta-row"});
-      row.innerHTML=`<span class="rk">${u.rank||"-"}</span>
-        <div style="flex:1"><div class="nm">${esc(u.name)} ${typePillsHTML(t)}</div>
-        <div class="det">弱点: ${typePillsHTML(wk.slice(0,5))}</div>
-        <div class="det">${have.length?`✅ あなたの技で刺さる: ${typePillsHTML(have)}`:'<span style="color:var(--lose)">⚠ 手持ちに有効打が乏しい</span>'}</div></div>`;
+      row.innerHTML=`<span class="rk">${rnk}位</span>
+        ${pokeImgHTML(u.name,"width:34px;height:34px")}
+        <div style="flex:1;min-width:0"><div class="nm">${esc(u.name)} ${typePillsHTML(t)}</div>
+        <div class="det">弱点: ${typePillsHTML(wk.slice(0,6))||"なし"}</div>
+        <div class="det">${have.length?`✅ 刺さる: ${typePillsHTML(have)}`:'<span style="color:var(--lose)">⚠ 有効打が乏しい</span>'}</div></div>`;
       body.appendChild(row);
     });
     body.appendChild(el("div",{class:"hint"},"※「刺さる」は登録パーティの技タイプと弱点の一致で判定（簡易）。実際は威力・特性・テラスで変動します。"));
