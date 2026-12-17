@@ -1070,8 +1070,11 @@ function wireCalc(){
   }
   function fillAbil(sel,name){ const abs=abilitiesOf(name); sel.innerHTML=`<option value="">特性なし</option>`+abs.map(a=>`<option>${esc(a)}</option>`).join(""); }
   function fillMoves(name){
-    const sel=$("#k-a-move"); const mv=movesOf(name);
-    sel.innerHTML=`<option value="">技を選択（威力は手動でも可）</option>`+mv.map(m=>`<option>${esc(m)}</option>`).join("");
+    const sel=$("#k-a-move");
+    const pct=moveUsagePct(name);
+    const atk=movesOf(name).filter(m=>{ const c=moveCatJp(m); return c && c!=="変化"; }); // 攻撃技のみ（変化技を除外）
+    atk.sort((a,b)=>{ const pa=pct[a]||0,pb=pct[b]||0; if(pb!==pa)return pb-pa; const ia=moveByJp[a],ib=moveByJp[b]; return ((ib&&ib[1])||0)-((ia&&ia[1])||0); }); // 採用率が高い順
+    sel.innerHTML=`<option value="">攻撃技を選択（採用率順）</option>`+atk.map(m=>{ const info=moveByJp[m]; const c=moveCatJp(m)==="物理"?"物":"特"; const p=pct[m]; return `<option value="${esc(m)}">${esc(m)}（${esc(info[2])}/${c} 威${info[1]||"-"}）${p?` ${p}%`:""}</option>`; }).join("");
   }
   $("#k-a-move").addEventListener("change",function(){
     const info=moveByJp[this.value]; if(info){ $("#k-a-power").value=info[1]||0; $("#k-a-type").value=info[2]; $("#k-a-cls").value=(info[3]==="変化"?"物理":info[3]); }
