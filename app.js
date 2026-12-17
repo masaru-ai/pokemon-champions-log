@@ -673,25 +673,8 @@ function buildMetaDetail(node,u){
 
 /* よく負ける相手 & 環境トップへの対策候補（ルールベース） */
 let analyzePartyIdx=0;
-function openChatGPTWith(text){
-  if(navigator.clipboard&&navigator.clipboard.writeText){
-    navigator.clipboard.writeText(text).then(()=>showToast("相談文をコピー！ChatGPTに貼り付けてね")).catch(()=>{});
-  }
-  window.open("https://chatgpt.com/","_blank");
-}
 function renderAnalyze(body){
   const ms=state.matches;
-
-  // ChatGPTで相談（無料・コピペ。APIキー不要）
-  const gpt=el("div",{class:"callout"});
-  gpt.innerHTML=`<b>🤖 ChatGPTで相談（無料・コピペ）</b><div class="det" style="margin-top:4px;line-height:1.7">戦績・パーティ・環境をまとめた相談文を作ります。コピーして無料のChatGPTに貼り付ければ、本格的なアドバイスがもらえます（アプリ側はAPIキー不要）。</div>`;
-  const bwrap=el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"});
-  bwrap.append(
-    el("button",{class:"primary",onclick:()=>openChatGPTWith(buildPrompt())},"📋 傾向と対策の相談文"),
-    el("button",{class:"ghost",onclick:()=>openChatGPTWith(buildTeamPrompt(""))},"📋 構築提案の相談文"),
-  );
-  gpt.appendChild(bwrap);
-  body.appendChild(gpt);
 
   // 0) 総合傾向（戦績ベース）
   if(ms.length){
