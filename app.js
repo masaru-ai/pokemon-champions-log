@@ -998,7 +998,7 @@ function applyMoveSpecial(mv){
 
 /* ============ ダメージ計算タブ ============ */
 let calcBuilt=false, calcMode="normal";
-let calcEV={a:[0,0,0,0,0,0], d:[0,0,0,0,0,0]};   // 各サイドの努力値(SP)フルスプレッド（入れ替え時に保持）
+let calcEV={a:[0,32,0,32,0,0], d:[32,0,32,0,32,0]};   // 既定は攻撃32・耐久(HP/防/特防)32振り。入れ替え時に保持
 const typeOpts=(withNone,sel)=> (withNone?`<option value="">${withNone}</option>`:"")+TYPES.map(t=>`<option${sel===t?" selected":""}>${t}</option>`).join("");
 const rankOpts=sel=>{ let o=""; for(let r=6;r>=-6;r--) o+=`<option value="${r}"${r===sel?" selected":""}>${r>0?"+"+r:r}</option>`; return o; };
 const natOpts=sel=> `<option value="">性格</option>`+NATURES.map(n=>`<option value="${n[0]}"${sel===n[0]?" selected":""}>${natLabel(n[0])}</option>`).join("");
@@ -1040,7 +1040,7 @@ function renderCalc(){
       <div class="field row"><div><label>テラス</label><select id="k-a-tera">${typeOpts("なし",null)}</select></div>
         <div><label>ランク</label><select id="k-a-rank">${rankOpts(0)}</select></div></div>
       <div class="field row"><div><label>攻撃側 性格補正</label><select id="k-a-nat"><option value="1.1">↑上昇(×1.1)</option><option value="1" selected>無補正(×1.0)</option><option value="0.9">↓下降(×0.9)</option></select></div>
-        <div><label>攻撃/特攻 努力値(0〜32)</label><input type="number" id="k-a-ev" min="0" max="32" value="0"><button type="button" class="ev32" data-t="k-a-ev">32振り</button></div>
+        <div><label>攻撃/特攻 努力値(0〜32)</label><input type="number" id="k-a-ev" min="0" max="32" value="32"><div class="evq-row"><button type="button" class="evq" data-t="k-a-ev" data-v="0">0</button><button type="button" class="evq" data-t="k-a-ev" data-v="2">2</button><button type="button" class="evq" data-t="k-a-ev" data-v="32">32</button></div></div>
         <div><label>実数値(直接・任意)</label><input type="number" id="k-a-stat" min="0" value="0"></div></div>
     </div>
 
@@ -1052,8 +1052,8 @@ function renderCalc(){
       <div class="field row"><div><label>テラス</label><select id="k-d-tera">${typeOpts("なし",null)}</select></div>
         <div><label>ランク</label><select id="k-d-rank">${rankOpts(0)}</select></div></div>
       <div class="field row"><div><label>防御側 性格補正</label><select id="k-d-nat"><option value="1.1">↑上昇(×1.1)</option><option value="1" selected>無補正(×1.0)</option><option value="0.9">↓下降(×0.9)</option></select></div>
-        <div><label>HP 努力値(0〜32)</label><input type="number" id="k-d-hpev" min="0" max="32" value="0"><button type="button" class="ev32" data-t="k-d-hpev">32振り</button></div>
-        <div><label>防御/特防(0〜32)</label><input type="number" id="k-d-defev" min="0" max="32" value="0"><button type="button" class="ev32" data-t="k-d-defev">32振り</button></div></div>
+        <div><label>HP 努力値(0〜32)</label><input type="number" id="k-d-hpev" min="0" max="32" value="32"><div class="evq-row"><button type="button" class="evq" data-t="k-d-hpev" data-v="0">0</button><button type="button" class="evq" data-t="k-d-hpev" data-v="2">2</button><button type="button" class="evq" data-t="k-d-hpev" data-v="32">32</button></div></div>
+        <div><label>防御/特防(0〜32)</label><input type="number" id="k-d-defev" min="0" max="32" value="32"><div class="evq-row"><button type="button" class="evq" data-t="k-d-defev" data-v="0">0</button><button type="button" class="evq" data-t="k-d-defev" data-v="2">2</button><button type="button" class="evq" data-t="k-d-defev" data-v="32">32</button></div></div></div>
       <div class="field row"><div><label>HP実数値(直接)</label><input type="number" id="k-d-hp" min="0" value="0"></div>
         <div><label>防御実数値(直接)</label><input type="number" id="k-d-def" min="0" value="0"></div></div>
       <div class="field sp-field" id="k-f-sped"><label>相手のすばやさ実数値（速度依存技）</label><input type="number" id="k-d-spe" min="0" value="0"></div>
@@ -1125,7 +1125,8 @@ function wireCalc(){
   ["k-a-spe","k-d-spe"].forEach(id=>$("#"+id).addEventListener("input",()=>{ const mv=$("#k-a-move").value; if(SPEED_MOVES.has(mv)) applyMoveSpecial(mv); runForward(); }));
   ["k-a-wt","k-d-wt"].forEach(id=>$("#"+id).addEventListener("input",()=>{ const mv=$("#k-a-move").value; if(WEIGHT_TGT.has(mv)||WEIGHT_RATIO.has(mv)) applyMoveSpecial(mv); runForward(); }));
   $("#k-hits").addEventListener("input",runForward);
-  $("#calcBody").addEventListener("click",e=>{ const b=e.target.closest(".ev32"); if(!b) return; const t=$("#"+b.dataset.t); t.value=32; t.dispatchEvent(new Event("input",{bubbles:true})); });
+  $("#calcBody").addEventListener("click",e=>{ const b=e.target.closest(".evq"); if(!b) return; const t=$("#"+b.dataset.t); t.value=b.dataset.v; t.dispatchEvent(new Event("input",{bubbles:true})); });
+  refreshEVFields();   // 既定(32振り等)を入力欄へ反映
 
   // パーティ読込
   function applyLoad(side, val){
