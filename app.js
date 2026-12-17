@@ -669,8 +669,27 @@ function buildMetaDetail(node,u){
 }
 
 /* よく負ける相手 & 環境トップへの対策候補（ルールベース） */
+let analyzePartyIdx=0;
 function renderAnalyze(body){
   const ms=state.matches;
+
+  // 0) 総合傾向（戦績ベース）
+  if(ms.length){
+    const w=ms.filter(m=>m.result==="win").length, l=ms.length-w, wr=Math.round(w/ms.length*100);
+    const sorted=[...ms].sort((a,b)=>(a.date||"").localeCompare(b.date||"")||(a._t||0)-(b._t||0));
+    let streak=0, sres=sorted[sorted.length-1].result; for(let i=sorted.length-1;i>=0;i--){ if(sorted[i].result===sres)streak++; else break; }
+    const fst=ms.filter(m=>m.order==="first"), snd=ms.filter(m=>m.order==="second");
+    const fw=fst.filter(m=>m.result==="win").length, sw=snd.filter(m=>m.result==="win").length;
+    const pg=state.parties.map(p=>{ const u=ms.filter(m=>m.partyId===p.id); return {name:p.name,n:u.length,w:u.filter(m=>m.result==="win").length}; }).filter(g=>g.n>=2);
+    const tips=[];
+    tips.push(`${ms.length}戦 ${w}勝${l}敗（勝率<b>${wr}%</b>）／ 現在${streak}${sres==="win"?"連勝":"連敗"}中`);
+    if(fst.length&&snd.length){ const fwr=Math.round(fw/fst.length*100), swr=Math.round(sw/snd.length*100); tips.push(`先攻${fwr}% ・ 後攻${swr}% → <b>${fwr>=swr?"先攻":"後攻"}</b>の方が勝てている`); }
+    if(pg.length){ pg.sort((a,b)=>(b.w/b.n)-(a.w/a.n)); const best=pg[0], worst=pg[pg.length-1];
+      tips.push(`好調：<b>${esc(best.name)}</b>（${best.w}/${best.n}）`+(pg.length>1&&worst!==best?` ／ 不調：${esc(worst.name)}（${worst.w}/${worst.n}）`:"")); }
+    if(wr<45) tips.push("勝率が伸び悩み気味。下の『環境トップへの対策』で“有効打なし”の相手を重点的に補強を。");
+    body.appendChild(el("div",{class:"callout",html:`<b>総合傾向</b><div class="det" style="margin-top:6px;line-height:1.9">・${tips.join("<br>・")}</div>`}));
+  }
+
   // 1) 自分が負けた相手ポケモンの集計
   const oppStat={}; // name -> {w,l}
   ms.forEach(m=>{ (m.opp||[]).forEach(n=>{ if(!n) return; (oppStat[n]=oppStat[n]||{w:0,l:0})[m.result==="win"?"w":"l"]++; }); });
@@ -691,6 +710,40 @@ function renderAnalyze(body){
     });
   } else {
     body.appendChild(el("div",{class:"callout",html:"相手ポケモンを記録すると、苦手な相手と対策が自動で出ます。まずは「相手パーティ」を数戦ぶん入力してみてください。"}));
+  }
+
+  // 1.5) パーティ診断（チームの弱点タイプ・有効打の穴）
+  const parties=state.parties.filter(p=>(p.slots||[]).some(s=>s.name));
+  if(parties.length){
+    if(analyzePartyIdx>=parties.length) analyzePartyIdx=0;
+    const head=el("div",{class:"callout"});
+    head.innerHTML=`<b>パーティ診断</b>`;
+    const sel=el("select",{style:"margin-top:8px"});
+    parties.forEach((p,i)=> sel.appendChild(el("option",{value:i},p.name)));
+    sel.value=analyzePartyIdx;
+    sel.addEventListener("change",()=>{ analyzePartyIdx=+sel.value; renderMeta(); });
+    head.appendChild(sel);
+    body.appendChild(head);
+
+    const p=parties[analyzePartyIdx];
+    const mons=(p.slots||[]).filter(s=>s.name);
+    // チームが弱いタイプ（その攻撃タイプで2倍以上取られる味方の数）
+    const weakCnt={}; TYPES.forEach(A=>{ let c=0; mons.forEach(s=>{ if(effMulti(A,typesOf(s.name))>=2)c++; }); if(c>=2)weakCnt[A]=c; });
+    const weakList=Object.entries(weakCnt).sort((a,b)=>b[1]-a[1]);
+    // 攻撃範囲
+    const atk=partyAttackTypes(p);
+    // 環境トップで有効打が無い相手
+    const noHit=USAGE_LIST.slice(0,20).filter(u=>{ const t=typesOf(u.name); if(!t.length) return false; return ![...atk].some(a=>effMulti(a,t)>1); }).slice(0,8);
+
+    const diag=el("div");
+    diag.innerHTML=
+      `<div class="meta-row"><div style="flex:1"><div class="det">⚠ チームの共通弱点（2体以上が弱点を突かれるタイプ）</div>
+         <div>${weakList.length?weakList.map(([t,c])=>`<span class="tp" style="background:${TYPE_COLOR[t]}">${t}×${c}体</span>`).join(" "):'<span class="det">目立った共通弱点なし 👍</span>'}</div></div></div>
+       <div class="meta-row"><div style="flex:1"><div class="det">🗡 攻撃範囲（刺せるタイプ）</div><div>${typePillsHTML([...atk])||'<span class="det">技未登録</span>'}</div></div></div>
+       <div class="meta-row"><div style="flex:1"><div class="det">🧩 環境トップで“有効打が無い”相手（要対策）</div>
+         <div class="det">${noHit.length?noHit.map(u=>esc(u.name)).join("、"):"主要な相手には概ね有効打あり 👍"}</div></div></div>`;
+    body.appendChild(diag);
+    body.appendChild(el("div",{class:"hint"},"※タイプ相性のみの簡易診断（威力・特性・テラス・耐久は未考慮）。テラスで弱点は変えられます。"));
   }
 
   // 2) 環境トップへの対策（使用率上位8体）
@@ -723,6 +776,16 @@ function myPartyAttackTypes(){
       set.add(mt);
     });
   }));
+  return set;
+}
+// 1パーティの攻撃タイプ集合（STAB近似＋技＋テラス、スキン特性でノーマル変換）
+function partyAttackTypes(p){
+  const set=new Set();
+  (p.slots||[]).forEach(s=>{ if(!s.name) return;
+    if(s.tera) set.add(s.tera);
+    typesOf(s.name).forEach(t=>set.add(t));
+    (s.moves||[]).forEach(mv=>{ let mt=moveTypeJp(mv); if(!mt||moveCatJp(mv)==="変化")return; if(mt==="ノーマル"&&SKIN[s.ability])mt=SKIN[s.ability]; set.add(mt); });
+  });
   return set;
 }
 // あるタイプ構成への対策候補ポケモン（環境トップから優先、弱点を突けるタイプのSTAB持ち）
