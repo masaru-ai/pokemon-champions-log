@@ -123,6 +123,13 @@ function moveCatJp(jp){ return moveByJp[jp]?moveByJp[jp][3]:null; }
 const usageByChamp={};
 USAGE_LIST.forEach(u=>{ const r=resolveChampName(u.name); if(r && !usageByChamp[r]) usageByChamp[r]=u; });
 function moveUsagePct(name){ const u=usageByChamp[name]; const m={}; if(u&&u.moves) u.moves.forEach(a=>{ m[a[0]]=a[1]; }); return m; }
+// 採用率（順位ベースの上位パーセンタイル）。rankOf: 使用率エントリの順位
+const USAGE_TOTAL=(USAGE && USAGE.__total) || USAGE_LIST.length || 0;
+function topPctOfRank(rank){ return (rank&&USAGE_TOTAL)?Math.max(1,Math.ceil(rank/USAGE_TOTAL*100)):null; }
+function adoptionLabel(name){ const u=usageByChamp[name]; const p=u?topPctOfRank(u.rank):null; return p?`採用上位${p}%`:""; }
+// 採用率が最も高い特性（使用可能な特性の中から）
+function topAbility(name){ const abs=abilitiesOf(name); if(!abs.length) return ""; const u=usageByChamp[name];
+  if(u&&u.abilities){ for(const a of u.abilities){ if(abs.includes(a[0])) return a[0]; } } return abs[0]; }
 function moveCatBadge(mv){ const info=moveByJp[mv]; if(!info) return `<span class="mcat" style="background:#888">?</span>`; const c=info[3]; return `<span class="mcat" style="background:${TYPE_COLOR[info[2]]||'#888'}">${c==="変化"?"変":c==="物理"?"物":"特"}</span>`; }
 
 /* ============ localStorage ============ */
@@ -389,7 +396,7 @@ function partyEditor(existing){
       abilitySel.innerHTML=""; abilitySel.appendChild(el("option",{value:""},"特性"));
       abs.forEach(a=>abilitySel.appendChild(el("option",{value:a},a)));
       if(s.ability && !abs.includes(s.ability)) abilitySel.appendChild(el("option",{value:s.ability},s.ability));
-      abilitySel.value=s.ability||"";
+      abilitySel.value = s.ability || topAbility(nm);   // 採用率1位の特性を自動設定
       renderPresets();
       moveBtns.forEach((b,j)=>renderMvBtn(b,j));
     }
@@ -454,7 +461,8 @@ function openPokePicker(current, onSelect){
   const cards=entries.map(e=>{
     const name=e[0], types=e[3]||[], st=e[2]||[], tot=st.reduce((a,b)=>a+b,0);
     const card=el("button",{class:"pk-card",type:"button"});
-    card.innerHTML=`${pokeImgHTML(name,"width:54px;height:54px")}<span class="pk-n">${esc(name)}</span><span class="pk-t">${typePillsHTML(types)}</span><span class="pk-bst">種族値${tot}</span>`;
+    const adopt=adoptionLabel(name);
+    card.innerHTML=`${pokeImgHTML(name,"width:54px;height:54px")}<span class="pk-n">${esc(name)}</span><span class="pk-t">${typePillsHTML(types)}</span><span class="pk-bst">種族値${tot}</span>${adopt?`<span class="pk-use">${adopt}</span>`:""}`;
     card.addEventListener("click",()=>{ onSelect(name); ov.remove(); });
     card._name=zen2han(name); card._en=(e[1]||"").toLowerCase(); card._types=types; card._st=st; card._tot=tot; card._moves=movesOf(name);
     if(current===name) card.classList.add("sel");
@@ -621,13 +629,14 @@ function renderMetaEnv(body){
   USAGE_LIST.forEach(u=>{
     const t=typesOf(u.name);
     const wk=t.length?weaknesses(t).weak.map(x=>x[0]).slice(0,6):[];
+    const adopt=topPctOfRank(u.rank);
     const card=el("div",{class:"meta-card"});
     const head=el("div",{class:"meta-head"});
     head.innerHTML=
-      `<span class="rk">${u.rank||"-"}</span>
+      `<span class="rk">${u.rank||"-"}位</span>
        ${pokeImgHTML(u.name,"width:42px;height:42px")}
        <div class="mc-main"><div class="nm">${esc(u.name)} ${typePillsHTML(t)}</div>
-         <div class="det">弱点 ${typePillsHTML(wk)||"<span class=hint>不明</span>"}</div></div>
+         <div class="det">${adopt?`<b style="color:var(--accent2)">採用上位${adopt}%</b> ・ `:""}弱点 ${typePillsHTML(wk)||"<span class=hint>不明</span>"}</div></div>
        <span class="exp">▾</span>`;
     const detail=el("div",{class:"meta-detail hidden"}); let built=false;
     head.addEventListener("click",()=>{
@@ -961,6 +970,16 @@ function resolveMoveType(mTypeBase,ability,moveName,aTera){
 }
 function koText(rolls,HP){ const min=rolls[0],max=rolls[15]; if(!min) return 'こうかなし（無効）'; const g=Math.ceil(HP/min),p=Math.ceil(HP/max); if(g===p) return '確定'+g+'発'; const kc=rolls.filter(x=>x*p>=HP).length; return '乱数'+p+'発 ('+Math.round(kc/16*100)+'%) 〜 確定'+g+'発'; }
 
+/* 特殊威力技：HP依存は自動計算、素早さ/重さ依存はヒント＋手入力 */
+const HP_MOVES=new Set(["ふんか","しおふき","ドラゴンエナジー"]);
+const VAR_HINT={"ジャイロボール":"25×相手すばやさ÷自分すばやさ（最大150）","エレキボール":"自分÷相手のすばやさ比で40〜150","けたぐり":"相手の重さで20〜120","くさむすび":"相手の重さで20〜120","ヘビーボンバー":"重さ比で40〜120","ヒートスタンプ":"重さ比で40〜120","ハードプレス":"相手の残HP割合に比例（最大100）","ふくろだたき":"手持ちの攻撃実数値で変動"};
+function applyMoveSpecial(mv){
+  const h=$("#k-move-hint"); if(!h) return;
+  if(HP_MOVES.has(mv)){ const base=(moveByJp[mv]&&moveByJp[mv][1])||150; const hp=Math.max(1,Math.min(100,parseInt($("#k-a-hp").value,10)||100)); $("#k-a-power").value=Math.floor(base*hp/100); h.textContent=`HP依存技：最大威力${base}×残HP${hp}% ＝ 威力${$("#k-a-power").value}`; h.style.display="block"; return; }
+  if(VAR_HINT[mv]){ h.innerHTML=`⚠ 威力が変動する技（${VAR_HINT[mv]}）。<b>威力を手動入力</b>してください。`; h.style.display="block"; return; }
+  h.style.display="none"; h.textContent="";
+}
+
 /* ============ ダメージ計算タブ ============ */
 let calcBuilt=false, calcMode="normal";
 let calcEV={a:[0,0,0,0,0,0], d:[0,0,0,0,0,0]};   // 各サイドの努力値(SP)フルスプレッド（入れ替え時に保持）
@@ -982,11 +1001,13 @@ function renderCalc(){
       <button data-m="deal">与ダメ逆算</button>
     </div>
     <div class="calc-hint" id="k-hint"></div>
+    <div class="swap-bar" id="k-swap-top"><button type="button" id="k-swap">⇅ 攻守を入れ替え</button></div>
 
     <div class="calc-panel"><div class="cp-h" id="k-atk-h">⚔ 攻撃側</div>
       <div class="field"><label>パーティから読込</label><select id="k-a-load"></select></div>
       <div class="field"><label>ポケモン</label><button type="button" class="poke-select" id="k-a-poke"><span class="ph">＋ ポケモンを選ぶ</span></button><div class="base-line" id="k-a-base"></div></div>
-      <div class="field"><label>技</label><select id="k-a-move"></select></div>
+      <div class="field"><label>技</label><select id="k-a-move"></select><div class="move-hint" id="k-move-hint"></div></div>
+      <div class="field"><label>攻撃側の残りHP%（ふんか/しおふき等のHP依存技）</label><input type="number" id="k-a-hp" min="1" max="100" value="100"></div>
       <div class="field"><label>固定/割合ダメージ技</label><select id="k-a-fixed">
         <option value="">通常（ダメージ計算式）</option>
         <option value="seismic">ちきゅうなげ / ナイトヘッド（Lv=50 固定）</option>
@@ -1003,8 +1024,6 @@ function renderCalc(){
         <div><label>攻撃/特攻 努力値(SP)</label><input type="number" id="k-a-ev" min="0" max="32" value="0"></div>
         <div><label>実数値(直接・任意)</label><input type="number" id="k-a-stat" min="0" value="0"></div></div>
     </div>
-
-    <div class="swap-bar"><button type="button" id="k-swap">⇅ 攻守を入れ替え</button></div>
 
     <div class="calc-panel"><div class="cp-h" id="k-def-h">🛡 防御側</div>
       <div class="field"><label>パーティから読込</label><select id="k-d-load"></select></div>
@@ -1068,7 +1087,7 @@ function wireCalc(){
     fillCalcBase(side);
     runForward();
   }
-  function fillAbil(sel,name){ const abs=abilitiesOf(name); sel.innerHTML=`<option value="">特性なし</option>`+abs.map(a=>`<option>${esc(a)}</option>`).join(""); }
+  function fillAbil(sel,name,preferred){ const abs=abilitiesOf(name); sel.innerHTML=`<option value="">特性なし</option>`+abs.map(a=>`<option>${esc(a)}</option>`).join(""); sel.value=(preferred&&abs.includes(preferred))?preferred:(topAbility(name)||""); }
   function fillMoves(name){
     const sel=$("#k-a-move");
     const pct=moveUsagePct(name);
@@ -1078,16 +1097,17 @@ function wireCalc(){
   }
   $("#k-a-move").addEventListener("change",function(){
     const info=moveByJp[this.value]; if(info){ $("#k-a-power").value=info[1]||0; $("#k-a-type").value=info[2]; $("#k-a-cls").value=(info[3]==="変化"?"物理":info[3]); }
-    runForward();
+    applyMoveSpecial(this.value); runForward();
   });
+  $("#k-a-hp").addEventListener("input",()=>{ const mv=$("#k-a-move").value; if(HP_MOVES.has(mv)) applyMoveSpecial(mv); runForward(); });
 
   // パーティ読込
   function applyLoad(side, val){
     if(!val) return; const [pi,si]=val.split(":").map(Number); const s=state.parties[pi]&&state.parties[pi].slots[si]; if(!s) return;
     const P=side==="a"?"k-a":"k-d"; const btn=$("#"+P+"-poke"); btn.dataset.name=s.name; renderCalcPokeBtn(btn,s.name); fillCalcBase(side);
     const evs=(s.evs&&s.evs.length===6)?s.evs.slice():[0,0,0,0,0,0];
-    if(side==="a"){ fillAbil($("#k-a-abil"),s.name); fillMoves(s.name); $("#k-a-abil").value=s.ability||""; $("#k-a-item").value=s.item||""; $("#k-a-tera").value=s.tera||""; $("#k-a-nat").value=s.nature||""; $("#k-a-stat").value=0; calcEV.a=evs; }
-    else { fillAbil($("#k-d-abil"),s.name); $("#k-d-abil").value=s.ability||""; $("#k-d-item").value=s.item||""; $("#k-d-tera").value=s.tera||""; $("#k-d-nat").value=s.nature||""; $("#k-d-hp").value=0; $("#k-d-def").value=0; calcEV.d=evs; }
+    if(side==="a"){ fillAbil($("#k-a-abil"),s.name,s.ability); fillMoves(s.name); $("#k-a-item").value=s.item||""; $("#k-a-tera").value=s.tera||""; $("#k-a-nat").value=s.nature||""; $("#k-a-stat").value=0; calcEV.a=evs; }
+    else { fillAbil($("#k-d-abil"),s.name,s.ability); $("#k-d-item").value=s.item||""; $("#k-d-tera").value=s.tera||""; $("#k-d-nat").value=s.nature||""; $("#k-d-hp").value=0; $("#k-d-def").value=0; calcEV.d=evs; }
     calcWire.refreshEVFields();
     runForward();
   }

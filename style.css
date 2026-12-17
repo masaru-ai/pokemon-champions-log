@@ -269,6 +269,9 @@ main{max-width:880px;margin:0 auto;padding:14px 14px 24px}
 .picker-sort{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:12px;color:var(--sub)}
 .picker-sort select{flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:7px 9px;font-size:13px}
 .pk-card .pk-bst{font-size:10px;color:var(--accent2);font-weight:700}
+.pk-card .pk-use{font-size:10px;color:var(--accent);font-weight:700}
+.move-hint{font-size:11px;color:var(--accent);margin-top:6px;line-height:1.5;display:none}
+.move-hint:not(:empty){display:block}
 
 /* 技 選択ボタン */
 .moves-grid .move-select{display:flex;align-items:center;gap:6px;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;color:var(--txt);min-height:44px;text-align:left}
