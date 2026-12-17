@@ -1,5 +1,6 @@
 .DS_Store
 serve.log
 nohup.out
-qr.png
+qr*.png
 *.log
+gen-md.js
