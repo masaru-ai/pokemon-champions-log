@@ -976,6 +976,8 @@ const SPEED_MOVES=new Set(["エレキボール","ジャイロボール"]);
 const WEIGHT_TGT=new Set(["けたぐり","くさむすび"]);           // 相手の重さで威力決定
 const WEIGHT_RATIO=new Set(["ヘビーボンバー","ヒートスタンプ"]); // 自分÷相手の重さ比
 const VAR_HINT={"ハードプレス":"相手の残HP割合に比例（最大100）","ふくろだたき":"手持ちの攻撃実数値で変動"};
+// 連続技: [最小ヒット, 最大ヒット]（1発の威力は通常どおり、ヒット数ぶん加算）
+const MULTI_HIT={"タネマシンガン":[2,5],"ロックブラスト":[2,5],"とげキャノン":[2,5],"ボーンラッシュ":[2,5],"みだれづき":[2,5],"みずしゅりけん":[2,5],"れんぞくパンチ":[2,5],"おうふくビンタ":[2,5],"スケイルショット":[2,5],"つららばり":[2,5],"ミサイルばり":[2,5],"にどげり":[2,2],"ダブルアタック":[2,2],"ダブルチョップ":[2,2],"ダブルニードル":[2,2],"タネばくだん":[1,1]};
 function weightOf(name){ const e=entryOf(name); return (e&&e[10])||0; }
 function applyMoveSpecial(mv){
   const h=$("#k-move-hint"); if(!h) return;
@@ -987,6 +989,8 @@ function applyMoveSpecial(mv){
   if(WEIGHT_TGT.has(mv)){ const tw=parseFloat($("#k-d-wt").value)||0; const p=tw>=200?120:tw>=100?100:tw>=50?80:tw>=25?60:tw>=10?40:20; $("#k-a-power").value=p; h.textContent=`重さ依存：相手${tw}kg → 威力${p}`; h.style.display="block"; return; }
   if(WEIGHT_RATIO.has(mv)){ const aw=parseFloat($("#k-a-wt").value)||0, tw=parseFloat($("#k-d-wt").value)||0; const r=(aw&&tw)?aw/tw:0; const p=r>=5?120:r>=4?100:r>=3?80:r>=2?60:40; $("#k-a-power").value=p; h.textContent=`重さ比：自分${aw}/相手${tw}kg → 威力${p}`; h.style.display="block"; return; }
   if(VAR_HINT[mv]){ h.innerHTML=`⚠ 威力が変動する技（${VAR_HINT[mv]}）。<b>威力を手動入力</b>してください。`; h.style.display="block"; return; }
+  if(MULTI_HIT[mv]){ const [mn,mx]=MULTI_HIT[mv]; const hi=$("#k-hits"); if(hi) hi.value=mx; h.textContent=`連続技：${mn===mx?mn:mn+"〜"+mx}回ヒット。実際に当たった回数を「ヒット数」に入力`; h.style.display="block"; return; }
+  const hi=$("#k-hits"); if(hi) hi.value=1;   // 通常技はヒット数を1に戻す
   h.style.display="none"; h.textContent="";
 }
 
@@ -1019,7 +1023,8 @@ function renderCalc(){
       <div class="field"><label>技</label><select id="k-a-move"></select><div class="move-hint" id="k-move-hint"></div></div>
       <div class="field row"><div><label>攻撃側の残りHP%（ふんか等）</label><input type="number" id="k-a-hp" min="1" max="100" value="100"></div>
         <div><label>攻撃側すばやさ実数値（ジャイロ/エレキボール）</label><input type="number" id="k-a-spe" min="0" value="0"></div></div>
-      <div class="field"><label>攻撃側の重さkg（ヘビーボンバー等・自動入力）</label><input type="number" id="k-a-wt" min="0" step="0.1" value="0"></div>
+      <div class="field row"><div><label>攻撃側の重さkg（ヘビーボンバー等・自動）</label><input type="number" id="k-a-wt" min="0" step="0.1" value="0"></div>
+        <div><label>ヒット数（連続技：何回当たったか）</label><input type="number" id="k-hits" min="1" max="10" value="1"></div></div>
       <div class="field"><label>固定/割合ダメージ技</label><select id="k-a-fixed">
         <option value="">通常（ダメージ計算式）</option>
         <option value="seismic">ちきゅうなげ / ナイトヘッド（Lv=50 固定）</option>
@@ -1116,6 +1121,7 @@ function wireCalc(){
   $("#k-a-hp").addEventListener("input",()=>{ const mv=$("#k-a-move").value; if(HP_MOVES.has(mv)) applyMoveSpecial(mv); runForward(); });
   ["k-a-spe","k-d-spe"].forEach(id=>$("#"+id).addEventListener("input",()=>{ const mv=$("#k-a-move").value; if(SPEED_MOVES.has(mv)) applyMoveSpecial(mv); runForward(); }));
   ["k-a-wt","k-d-wt"].forEach(id=>$("#"+id).addEventListener("input",()=>{ const mv=$("#k-a-move").value; if(WEIGHT_TGT.has(mv)||WEIGHT_RATIO.has(mv)) applyMoveSpecial(mv); runForward(); }));
+  $("#k-hits").addEventListener("input",runForward);
 
   // パーティ読込
   function applyLoad(side, val){
@@ -1242,11 +1248,14 @@ function runForward(){
   } else if(c.power>0){
     const A=c.computeA(parseInt($("#k-a-ev").value,10)||0, $("#k-a-nat").value, c.atkItem, c.atkAbil);
     const D=c.computeD(parseInt($("#k-d-defev").value,10)||0, $("#k-d-nat").value, c.defItem);
-    const rolls=c.rollsWith(A,D); const min=rolls[0],max=rolls[15];
+    const baseRolls=c.rollsWith(A,D);
+    const hits=Math.max(1,Math.min(10,parseInt($("#k-hits").value,10)||1));
+    const rolls = hits>1 ? baseRolls.map(r=>r*hits) : baseRolls;
+    const min=rolls[0],max=rolls[15];
     const effTxt = c.eff===0?"こうかなし":c.eff>=4?"×4":c.eff>=2?"×2":c.eff>1?`×${c.eff}`:c.eff===1?"等倍":c.eff<=0.25?"×0.25":"×0.5";
-    mainHtml=`<div class="co-top">${typePillsHTML([c.mType])} → ${typePillsHTML(c.defTypes)} ＝ <b>${effTxt}</b>${c.stab>1?` <span class="hint">(一致×${c.stab})</span>`:""}</div>
+    mainHtml=`<div class="co-top">${typePillsHTML([c.mType])} → ${typePillsHTML(c.defTypes)} ＝ <b>${effTxt}</b>${c.stab>1?` <span class="hint">(一致×${c.stab})</span>`:""}${hits>1?` <span class="hint">×${hits}ヒット</span>`:""}</div>
      <div class="co-dmg"><b>${min}〜${max}</b> <span class="co-pct">(${(min/HP*100).toFixed(1)}〜${(max/HP*100).toFixed(1)}%)</span></div>
-     <div class="co-ko">${koText(rolls,HP)} <span class="hint">／ 相手HP ${HP}・攻撃${A}・防御${D}</span></div>`;
+     <div class="co-ko">${koText(rolls,HP)} <span class="hint">／ 相手HP ${HP}・攻撃${A}・防御${D}${hits>1?`・1発${baseRolls[0]}〜${baseRolls[15]}`:""}</span></div>`;
   } else {
     mainHtml=`<div class="hint">技の威力・タイプを設定（または固定ダメージ技を選択）するとダメージが出ます。</div>`;
   }
